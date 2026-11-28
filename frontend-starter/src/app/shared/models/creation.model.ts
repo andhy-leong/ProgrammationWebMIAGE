@@ -53,3 +53,8 @@ export interface NewCreation extends Performance {
   /** Pour un mix : les deux créations d'origine. */
   remixOf?: string[];
 }
+
+/** Une création publiée dans le hub : sans pad (personnel), avec le nom de son auteur. */
+export interface HubCreation extends Omit<Creation, 'slot'> {
+  ownerName: string;
+}

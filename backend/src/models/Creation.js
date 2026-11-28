@@ -73,12 +73,14 @@ const schema = new mongoose.Schema(
 
 // Liste des créations d'un utilisateur, des plus récentes aux plus anciennes
 schema.index({ ownerId: 1, createdAt: -1 });
+// Hub : créations publiques, des plus récentes aux plus anciennes
+schema.index({ visibility: 1, createdAt: -1 });
 
 /** Convertit le document en objet sûr pour le frontend (id simple, pas de champs internes). */
 schema.methods.toPublic = function () {
   return {
     id: this.id,
-    ownerId: String(this.ownerId),
+    ownerId: String(this.ownerId?._id ?? this.ownerId),
     title: this.title,
     visibility: this.visibility,
     slot: this.slot ?? null,
@@ -90,6 +92,16 @@ schema.methods.toPublic = function () {
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };
+};
+
+/**
+ * Forme publiée dans le hub : pas d'emplacement (il est propre au propriétaire)
+ * et seul le nom du propriétaire est exposé (jamais son e-mail).
+ * `ownerId` doit avoir été peuplé avec `populate("ownerId", "name")`.
+ */
+schema.methods.toHub = function () {
+  const { slot: _slot, ...rest } = this.toPublic();
+  return { ...rest, ownerName: this.ownerId?.name ?? "Utilisateur inconnu" };
 };
 
 export const Creation = mongoose.model("Creation", schema);

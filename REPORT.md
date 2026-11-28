@@ -20,7 +20,8 @@ Application orientée musique : à partir du prototype *Guitar Practice Cloud* (
 
 - Sur la page *Backing tracks* : une carte « Visualiseur & piano » regroupant le visualiseur (avec la liste des effets, un bouton « effet au hasard » et l'interrupteur pleine page), le piano, puis la barre d'enregistrement et la grille des 8 pads (avec miniature).
 - Sous les pads : un panneau repliable « 🎚 Mixer deux créations » (A + B, décalage de B en secondes, écoute, « Garder ce mix »).
-- Plus tard : une page `/hub` chargée à la demande (onglets Récents / Recherche / Amis).
+- Sur chaque pad et dans la bibliothèque : un bouton 🔒/🌍 pour publier une création dans le hub ou la rendre privée.
+- Une page **`/hub`** (lien « Hub » dans le menu, chargée à la demande) : visualiseur, champ de recherche, grille « Récemment ajoutées » (miniature, titre, auteur, durée, date), bouton ▶ pour écouter et 🔀 Remixer.
 
 ### Choix techniques (validés avec l'utilisateur)
 
@@ -34,7 +35,7 @@ Application orientée musique : à partir du prototype *Guitar Practice Cloud* (
 
 1. **Visualiseur + piano + enregistrement + 8 pads + sauvegarde privée** — *réalisée*.
 2. **Mix de deux créations (superposition) et remix** — *réalisée*.
-3. Hub public : visibilité, créations récentes, recherche.
+3. **Hub public : visibilité, créations récentes, recherche** — *réalisée*.
 4. Amis : invitations, partage, arrêt du partage, activité des amis.
 5. Finitions, tests de bout en bout, rapport final.
 
@@ -73,33 +74,45 @@ Points notables :
 - **Sauvegarde** : « Garder ce mix » réutilise le formulaire de l'étape 1 (titre proposé « Mix A + B », pad, miniature capturée à ce moment).
 - On peut mixer un mix : les superpositions se cumulent.
 
+### Étape 3 : hub public
+
+- **Visibilité** : une création reste privée tant que son auteur ne la publie pas (bouton 🔒/🌍). `friends` est déjà accepté par l'API pour l'étape 4 et se comporte comme `private` d'ici là.
+- **Page `/hub`** (`components/hub-page/`) : chargée à la demande (`loadComponent`, *chunk* séparé de 3,4 Ko compressés), protégée par `authGuard`.
+  - « Récemment ajoutées » : les 24 dernières créations publiques, tous utilisateurs confondus. Les siennes sont marquées « par toi ».
+  - Recherche par titre : lancée 300 ms après la dernière frappe (`debounceTime`), sans tenir compte des majuscules. Si une réponse ancienne arrive après une plus récente, elle est ignorée.
+  - Écoute : la création est rejouée dans le visualiseur de la page.
+  - **Remix** : « 🔀 Remixer » ouvre le panneau de mix de l'étape 2 avec la création publique en A, et ses propres créations au choix pour B. Le mix est enregistré dans ses créations, sans pad, avec `remixOf`.
+- **Ce que le hub expose** : le nom de l'auteur, jamais son e-mail ; pas de numéro de pad (il est personnel).
+
 ### Backend (Express + Mongoose)
 
 - Modèle `models/Creation.js` (propriétaire, titre, visibilité, pad, durée, effet de départ, événements, miniature).
 - Validation dans une fonction pure `validation/creation.js` : seuls les champs connus sont recopiés (pas d'`ownerId` ni d'opérateur MongoDB venant du navigateur), limites sur la durée (10 min), le nombre d'événements (5000) et la miniature (JPEG, 80 Ko).
 - Routes dans `routes/creations.js` (flux route → `auth` → validation → handler → Mongoose → MongoDB), branchées dans `app.js` :
-  `GET/POST /api/creations`, `GET/PUT/DELETE /api/creations/:id`, `PUT /api/creations/:id/slot`.
+  `GET/POST /api/creations`, `GET/PUT/DELETE /api/creations/:id`, `PUT /api/creations/:id/slot`, `PUT /api/creations/:id/visibility` *(étape 3)*.
   Un pad ne contient qu'une création : en ranger une autre libère l'ancienne.
 - *(étape 2)* Champ `remixOf` (au plus 2 identifiants de `Creation`) : la validation refuse tout ce qui n'est pas un ObjectId (dont les opérateurs MongoDB) et retire les doublons ; `POST` vérifie que les créations d'origine appartiennent à l'utilisateur connecté (sinon `400`).
+- *(étape 3)* Routes du hub dans `routes/hub.js` : `GET /api/hub/creations?q=&limit=` (créations publiques, plus récentes d'abord, `populate` du seul nom de l'auteur) et `GET /api/hub/creations/:id` (404 si la création n'est pas publique). Le texte cherché est **échappé** avant d'être utilisé dans `$regex` : impossible d'envoyer une expression régulière coûteuse ou un opérateur MongoDB (`?q[$ne]=` est refusé avec 400). Index `{ visibility, createdAt }` pour la liste du hub. Un mix peut désormais citer une création publique d'un autre utilisateur.
 - Limite du corps JSON relevée à 1 Mo.
 - **`API_CONTRACT.md`** mis à jour (méthode, URL, authentification, paramètres, corps, réponses, erreurs).
 
 ## 4. Tests
 
-### Backend — `npm test` (dans `backend/`) : **22 / 22**
+### Backend — `npm test` (dans `backend/`) : **28 / 28**
 
-7 tests existants + 15 nouveaux (`test/creations.test.js`, dont 2 pour l'étape 2 : validation de `remixOf` et schéma) : validation (nettoyage, tri, champs ignorés, titre/durée/effet obligatoires, événements invalides, limite d'événements, miniature, pads), schéma Mongoose (valeurs par défaut, relation `User`, énumérations), HTTP sans base (401 sur les 6 routes, 400 sur corps invalide, 404 sur identifiant invalide, 400 sur pad/titre invalides).
+7 tests existants + 21 nouveaux (`test/creations.test.js`, dont 2 pour l'étape 2 : validation de `remixOf` et schéma ; 6 pour l'étape 3 : visibilités, paramètres de recherche dont `q` objet ou tableau, échappement de la recherche, forme publiée dans le hub sans pad ni e-mail, 400 sur visibilité ou `limit` invalides, 404 sur identifiant invalide ; les 3 nouvelles routes exigent un JWT) : validation (nettoyage, tri, champs ignorés, titre/durée/effet obligatoires, événements invalides, limite d'événements, miniature, pads), schéma Mongoose (valeurs par défaut, relation `User`, énumérations), HTTP sans base (401 sur les 6 routes, 400 sur corps invalide, 404 sur identifiant invalide, 400 sur pad/titre invalides).
 
-### Frontend — `npm test` (dans `frontend-starter/`) : **34 / 34**
+### Frontend — `npm test` (dans `frontend-starter/`) : **42 / 42**
 
-4 tests existants + 30 nouveaux :
+4 tests existants + 38 nouveaux :
 
 - `recorder.service.spec.ts` (6) : rien n'est enregistré avant `start()`, horodatage et durée des notes, fermeture des notes encore enfoncées, tri chronologique, limite de 10 min, durée minimale de 1 ms.
 - `performance-player.service.spec.ts` (4) : effet de départ, événements rejoués à leur instant, `stop()`, une nouvelle lecture remplace la précédente.
-- `creation.service.spec.ts` (4) : routes, méthodes et corps HTTP.
+- `creation.service.spec.ts` (6) : routes, méthodes et corps HTTP, dont *(étape 3)* `setVisibility()` et `hub()` avec `?q=`.
 - `immersive-mode.service.spec.ts` (5) : activé par défaut, retour après inactivité, délai relancé à chaque touche, Échap, interrupteur OFF mémorisé.
 - *(étape 2)* `mix-performances.spec.ts` (6) : ordre chronologique, décalage de B et ajout de son effet de départ, priorité de A à instant égal, A et B non modifiées, décalage négatif ramené à 0, limites de l'API.
-- *(étape 2)* `creation-mixer.spec.ts` (5) : pas de mix sans A et B, calcul avec décalage, décalage négatif refusé, écoute/arrêt de l'aperçu, envoi du mix avec `remixOf` et titre.
+- *(étape 2)* `creation-mixer.spec.ts` (6) : pas de mix sans A et B, calcul avec décalage, décalage négatif refusé, écoute/arrêt de l'aperçu, envoi du mix avec `remixOf` et titre, présélection de A (étape 3).
+- *(étape 3)* `hub-page.spec.ts` (5) : liste récente au chargement, recherche après la pause de frappe (une seule requête), réponse en retard ignorée, « par toi », remix enregistré sans pad avec `remixOf`.
 
 ### Build et vérification manuelle
 
@@ -113,7 +126,9 @@ Points notables :
   - pleine page : une touche → le shader couvre toute la fenêtre (rendu redimensionné), retour après 3 s, Échap, interrupteur OFF respecté et mémorisé.
   - *(étape 2)* mix de deux créations avec B décalé d'1 s → 15 événements ; l'écoute enchaîne les effets des deux ; « Garder ce mix » → titre « Mix … + … », miniature, `POST` → **201** avec `remixOf` de 2 identifiants, pad 3 marqué 🔀 ;
   - `POST` avec une création d'origine inconnue → **400** « Création d'origine du mix inconnue » ;
-  - affichage mobile : le panneau ne déborde pas.
+  - affichage mobile : le panneau ne déborde pas ;
+  - *(étape 3)* bouton 🔒 → 🌍 : la création apparaît dans `/hub` (« Récemment ajoutées », « par toi ») ; recherche `mont` et `MONTÉE` → 1 résultat, `.*` → 0 (texte cherché tel quel) ; ▶ rejoue la création dans le visualiseur du hub ; « Remixer » → A présélectionnée, mix enregistré (pas de pad, `remixOf` de 2, miniature) ;
+  - API du hub : création privée → **404**, création publique → **200** sans `slot` ni e-mail.
 
 ## 5. Environnement et points d'attention
 
@@ -124,4 +139,4 @@ Points notables :
 
 ## 6. Prochaine étape
 
-Étape 3 : **hub public** — choix de la visibilité (privée / amis / publique), page `/hub` avec les créations récentes et la recherche, possibilité de rejouer et de remixer une création publique.
+Étape 4 : **amis** — inviter un utilisateur, accepter ou refuser, retirer un ami ; visibilité « amis » réellement partagée ; arrêt d'un partage ; fil d'activité des amis dans le hub.

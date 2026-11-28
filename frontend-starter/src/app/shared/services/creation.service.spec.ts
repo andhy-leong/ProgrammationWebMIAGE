@@ -82,4 +82,25 @@ describe('CreationService', () => {
     expect(del.request.method).toBe('DELETE');
     del.flush(null, { status: 204, statusText: 'No Content' });
   });
+
+  it('setVisibility() envoie { visibility } en PUT', () => {
+    service.setVisibility('c1', 'public').subscribe((updated) => expect(updated.visibility).toBe('public'));
+    const req = httpMock.expectOne('/api/creations/c1/visibility');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ visibility: 'public' });
+    req.flush({ ...creation, visibility: 'public' });
+  });
+
+  it('hub() liste les créations publiques, avec la recherche dans ?q=', () => {
+    service.hub().subscribe();
+    const recent = httpMock.expectOne('/api/hub/creations');
+    expect(recent.request.method).toBe('GET');
+    expect(recent.request.params.has('q')).toBe(false);
+    recent.flush([]);
+
+    service.hub('  lune ').subscribe();
+    const search = httpMock.expectOne((req) => req.url === '/api/hub/creations');
+    expect(search.request.params.get('q')).toBe('lune');
+    search.flush([]);
+  });
 });

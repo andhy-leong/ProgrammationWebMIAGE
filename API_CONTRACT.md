@@ -21,11 +21,14 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | PUT | `/tracks/:id/favorite` | `{isFavorite}` + JWT | `200 Track` |
 | DELETE | `/tracks/:id` | JWT | `204` (bonus) |
 | GET | `/creations` | JWT | `200 Creation[]` |
-| POST | `/creations` | `{title,durationMs,initialPreset,events,thumbnail?,slot?}` + JWT | `201 Creation` |
+| POST | `/creations` | `{title,durationMs,initialPreset,events,thumbnail?,slot?,remixOf?}` + JWT | `201 Creation` |
 | GET | `/creations/:id` | JWT | `200 Creation` |
 | PUT | `/creations/:id` | `{title}` + JWT | `200 Creation` |
 | PUT | `/creations/:id/slot` | `{slot}` + JWT | `200 Creation` |
+| PUT | `/creations/:id/visibility` | `{visibility}` + JWT | `200 Creation` |
 | DELETE | `/creations/:id` | JWT | `204` |
+| GET | `/hub/creations?q=&limit=24` | JWT | `200 HubCreation[]` |
+| GET | `/hub/creations/:id` | JWT | `200 HubCreation` |
 
 ### `PUT /tracks/:id` - renommer une piste
 
@@ -56,7 +59,7 @@ Chaque `Track` contient maintenant le champ `isFavorite` (booléen, `false` par 
 
 Erreurs courantes : `400` validation, `401` authentification, `404` ressource, `409` email déjà utilisé.
 
-## Créations Butterchurn (mini-projet, étapes 1 et 2)
+## Créations Butterchurn (mini-projet, étapes 1 à 3)
 
 Une **création** est une performance enregistrée sur la page des pistes : l'effet Butterchurn de départ, puis la liste horodatée des notes jouées au piano et des changements d'effet. Le navigateur la rejoue en direct ; aucun fichier n'est stocké. Toutes les routes exigent `Authorization: Bearer <token>` et ne donnent accès qu'aux créations de l'utilisateur connecté (une création d'un autre utilisateur répond `404`).
 
@@ -84,7 +87,7 @@ Une **création** est une performance enregistrée sur la page des pistes : l'ef
 
 - `t` : instant de l'événement en millisecondes depuis le début (0 ≤ t ≤ `durationMs`).
 - `slot` : emplacement (pad) de 0 à 7, ou `null`. Un pad contient au plus une création : en ranger une autre dans le même pad libère l'ancienne (elle reste dans la liste, avec `slot: null`).
-- `visibility` : toujours `"private"` à cette étape (prévu pour le hub : `private`, `friends`, `public`).
+- `visibility` : `"private"` à la création, puis modifiable avec `PUT /creations/:id/visibility`. `public` = visible par tous les utilisateurs connectés dans le hub ; `friends` est réservé au partage entre amis (étape 4) et, d'ici là, se comporte comme `private`.
 - `thumbnail` : capture JPEG du visualiseur en data URL, ou `null`.
 - `remixOf` : pour un **mix** (superposition de deux créations, calculée dans le navigateur), identifiants des créations d'origine ; `[]` pour une création enregistrée au piano. Supprimer une création d'origine ne supprime pas le mix.
 
@@ -105,9 +108,9 @@ Une **création** est une performance enregistrée sur la page des pistes : l'ef
   - `events` : liste de 5000 événements maximum ; `note` exige `note`, `frequency` (20 à 20000 Hz) et `durationMs` ; `preset` exige `preset`. Les événements sont stockés triés par `t`.
   - `thumbnail` : `null` ou data URL `data:image/jpeg;base64,…` de 80 000 caractères maximum.
   - `slot` : `null` (par défaut) ou entier de 0 à 7.
-  - `remixOf` : `[]` (par défaut) ou liste d'au plus 2 identifiants de créations **de l'utilisateur connecté** (doublons supprimés).
+  - `remixOf` : `[]` (par défaut) ou liste d'au plus 2 identifiants de créations **de l'utilisateur connecté ou publiques** (doublons supprimés).
 - **Réponse** : `201 Creation`.
-- **Erreurs** : `400` si un champ est invalide (message explicite) ou si une création de `remixOf` est inconnue ou appartient à un autre utilisateur, `401` si le token est absent ou invalide, `413` si le corps dépasse 1 Mo.
+- **Erreurs** : `400` si un champ est invalide (message explicite) ou si une création de `remixOf` est inconnue, ou appartient à un autre utilisateur sans être publique, `401` si le token est absent ou invalide, `413` si le corps dépasse 1 Mo.
 
 ### `GET /creations/:id` - lire une création
 
@@ -130,8 +133,54 @@ Une **création** est une performance enregistrée sur la page des pistes : l'ef
 - **Réponse** : `200 Creation`. La création qui occupait déjà ce pad passe à `slot: null`.
 - **Erreurs** : `400` si `slot` est absent ou n'est ni un entier de 0 à 7 ni `null`, `401`, `404`.
 
+### `PUT /creations/:id/visibility` - publier ou dépublier une création
+
+- **Authentification** : JWT obligatoire, propriétaire uniquement.
+- **Corps JSON** : `{ "visibility": "public" }` (valeurs : `private`, `friends`, `public`).
+- **Réponse** : `200 Creation`.
+- **Erreurs** : `400` si `visibility` n'est pas une des trois valeurs, `401`, `404`.
+
 ### `DELETE /creations/:id` - supprimer une création
 
 - **Authentification** : JWT obligatoire, propriétaire uniquement.
 - **Réponse** : `204` sans corps.
 - **Erreurs** : `401`, `404`.
+
+## Hub public (mini-projet, étape 3)
+
+Le hub montre les créations dont `visibility` vaut `public`, quel que soit leur propriétaire. Il est réservé aux utilisateurs connectés.
+
+`HubCreation` : un `Creation` **sans** `slot` (le rangement en pad est personnel), avec le nom du propriétaire. L'e-mail du propriétaire n'est jamais renvoyé.
+
+```json
+{
+  "id": "665f…",
+  "ownerId": "665a…",
+  "ownerName": "Demo",
+  "title": "Ma perf",
+  "visibility": "public",
+  "durationMs": 4000,
+  "initialPreset": "Flexi - mindblob",
+  "events": [],
+  "thumbnail": "data:image/jpeg;base64,…",
+  "remixOf": [],
+  "createdAt": "2026-11-28T10:00:00.000Z",
+  "updatedAt": "2026-11-28T10:00:00.000Z"
+}
+```
+
+### `GET /hub/creations` - créations publiques récentes et recherche
+
+- **Authentification** : JWT obligatoire.
+- **Paramètres de requête** :
+  - `q` (optionnel) : texte cherché dans le titre, sans tenir compte des majuscules, 100 caractères maximum. Le texte est cherché tel quel (les caractères spéciaux n'ont pas de sens particulier).
+  - `limit` (optionnel) : entier de 1 à 50, 24 par défaut.
+- **Réponse** : `200 HubCreation[]`, des plus récentes aux plus anciennes.
+- **Erreurs** : `400` si `q` ou `limit` est invalide, `401`.
+
+### `GET /hub/creations/:id` - lire une création publique
+
+- **Authentification** : JWT obligatoire.
+- **Paramètre d'URL** : `id`, identifiant de la création.
+- **Réponse** : `200 HubCreation`.
+- **Erreurs** : `401`, `404` « Création publique inconnue » si l'identifiant est invalide, inconnu ou si la création n'est pas publique.

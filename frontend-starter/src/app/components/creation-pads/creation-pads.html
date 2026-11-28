@@ -73,6 +73,9 @@
             {{ pad.slot + 1 }}. @if (creation.remixOf.length > 0) {<span aria-label="Mix">🔀 </span>}{{ creation.title }}
           </span>
           <span class="pad-actions">
+            <button type="button" class="btn-icon" (click)="togglePublic(creation)" [disabled]="busyId() === creation.id"
+              [attr.aria-label]="(creation.visibility === 'public' ? 'Rendre privée ' : 'Publier dans le hub ') + creation.title"
+              [title]="creation.visibility === 'public' ? 'Publique (visible dans le hub) — rendre privée' : 'Privée — publier dans le hub'">{{ creation.visibility === 'public' ? '🌍' : '🔒' }}</button>
             <button type="button" class="btn-icon" (click)="removeFromPad(creation)" [disabled]="busyId() === creation.id"
               [attr.aria-label]="'Retirer ' + creation.title + ' du pad'" title="Retirer du pad">⏏</button>
             <button type="button" class="btn-icon" (click)="deleteCreation(creation)" [disabled]="busyId() === creation.id"
@@ -101,6 +104,9 @@
             [attr.aria-label]="(player.playingId() === creation.id ? 'Arrêter ' : 'Rejouer ') + creation.title">
             {{ player.playingId() === creation.id ? '⏹' : '▶' }}
           </button>
+          <button type="button" class="btn-icon" (click)="togglePublic(creation)" [disabled]="busyId() === creation.id"
+            [attr.aria-label]="(creation.visibility === 'public' ? 'Rendre privée ' : 'Publier dans le hub ') + creation.title"
+            [title]="creation.visibility === 'public' ? 'Publique (visible dans le hub) — rendre privée' : 'Privée — publier dans le hub'">{{ creation.visibility === 'public' ? '🌍' : '🔒' }}</button>
           <select (change)="assignSlot(creation, $event)" [disabled]="busyId() === creation.id"
             [attr.aria-label]="'Ranger ' + creation.title + ' dans un pad'">
             <option value="" selected>Ranger dans…</option>

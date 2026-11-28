@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { Creation } from "../models/Creation.js";
-import { isValidSlot, validateCreationInput } from "../validation/creation.js";
+import { isValidSlot, isValidVisibility, validateCreationInput } from "../validation/creation.js";
 
 /** Nombre maximal de créations renvoyées par GET /api/creations. */
 const LIST_LIMIT = 100;
@@ -63,9 +63,12 @@ export function registerCreationRoutes(app, auth) {
     }
 
     try {
-      // Un mix ne peut provenir que de créations de l'utilisateur connecté
+      // Un mix ne peut provenir que de créations de l'utilisateur connecté ou publiées dans le hub
       if (value.remixOf.length > 0) {
-        const sources = await Creation.countDocuments({ _id: { $in: value.remixOf }, ownerId: req.auth.sub });
+        const sources = await Creation.countDocuments({
+          _id: { $in: value.remixOf },
+          $or: [{ ownerId: req.auth.sub }, { visibility: "public" }],
+        });
         if (sources !== value.remixOf.length) {
           console.warn(`[creations] Mix refusé : création d'origine inconnue pour ${req.auth.sub}`);
           return res.status(400).json({ message: "Création d'origine du mix inconnue" });
@@ -121,6 +124,32 @@ export function registerCreationRoutes(app, auth) {
       res.json(creation.toPublic());
     } catch (error) {
       console.error("[creations] Erreur de changement d'emplacement", error);
+      next(error);
+    }
+  });
+
+  /** Change la visibilité d'une création (publique = visible dans le hub). */
+  app.put("/api/creations/:id/visibility", auth, validId, async (req, res, next) => {
+    const visibility = req.body?.visibility;
+    if (!isValidVisibility(visibility)) {
+      console.warn(`[creations] Visibilité refusée : ${JSON.stringify(visibility)}`);
+      return res.status(400).json({ message: "visibility doit valoir private, friends ou public" });
+    }
+
+    try {
+      const creation = await Creation.findOneAndUpdate(
+        { _id: req.params.id, ownerId: req.auth.sub },
+        { $set: { visibility } },
+        { new: true, runValidators: true },
+      );
+      if (!creation) {
+        console.warn(`[creations] Visibilité impossible, création inconnue : ${req.params.id}`);
+        return res.status(404).json({ message: "Création inconnue" });
+      }
+      console.log(`[creations] Création ${creation.id} -> ${visibility}`);
+      res.json(creation.toPublic());
+    } catch (error) {
+      console.error("[creations] Erreur de changement de visibilité", error);
       next(error);
     }
   });

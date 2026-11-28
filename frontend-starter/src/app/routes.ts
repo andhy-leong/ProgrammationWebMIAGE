@@ -11,5 +11,11 @@ export const routes: Routes = [
   { path: 'register', component: RegisterPageComponent },
   { path: 'profile', component: ProfilePageComponent, canActivate: [authGuard] },
   { path: 'tracks', component: TracksPageComponent, canActivate: [authGuard] },
+  // Hub public : chargé seulement quand on l'ouvre
+  {
+    path: 'hub',
+    loadComponent: () => import('./components/hub-page/hub-page').then((m) => m.HubPageComponent),
+    canActivate: [authGuard],
+  },
   { path: '**', redirectTo: 'tracks' },
 ];

@@ -1,7 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Creation, NewCreation } from '../models/creation.model';
+import { Creation, CreationVisibility, HubCreation, NewCreation } from '../models/creation.model';
 
 /** Opérations HTTP sur les créations Butterchurn (voir API_CONTRACT.md, section « Créations »). */
 @Injectable({ providedIn: 'root' })
@@ -26,7 +26,19 @@ export class CreationService {
     return this.http.put<Creation>(`/api/creations/${id}/slot`, { slot });
   }
 
+  /** Publie (public) ou dépublie (private) une création. */
+  setVisibility(id: string, visibility: CreationVisibility): Observable<Creation> {
+    return this.http.put<Creation>(`/api/creations/${id}/visibility`, { visibility });
+  }
+
   delete(id: string): Observable<void> {
     return this.http.delete<void>(`/api/creations/${id}`);
+  }
+
+  /** Hub : créations publiques récentes, filtrées par titre si `q` est renseigné. */
+  hub(q = ''): Observable<HubCreation[]> {
+    const query = q.trim();
+    const params = query ? new HttpParams().set('q', query) : undefined;
+    return this.http.get<HubCreation[]>('/api/hub/creations', { params });
   }
 }

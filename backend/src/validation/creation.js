@@ -5,7 +5,13 @@ import {
   MAX_REMIX_SOURCES,
   MAX_THUMBNAIL_LENGTH,
   SLOT_COUNT,
+  VISIBILITIES,
 } from "../models/Creation.js";
+
+/** Nombre de créations renvoyées par le hub : 24 par défaut, 50 au maximum. */
+export const HUB_DEFAULT_LIMIT = 24;
+export const HUB_MAX_LIMIT = 50;
+const HUB_MAX_QUERY_LENGTH = 100;
 
 const THUMBNAIL_PREFIX = "data:image/jpeg;base64,";
 
@@ -19,6 +25,35 @@ const isShortString = (value, max) =>
  */
 export function isValidSlot(slot) {
   return slot === null || (Number.isInteger(slot) && slot >= 0 && slot < SLOT_COUNT);
+}
+
+/** Vérifie une visibilité : "private", "friends" ou "public". */
+export function isValidVisibility(visibility) {
+  return VISIBILITIES.includes(visibility);
+}
+
+/** Échappe les caractères spéciaux pour chercher le texte tel quel dans une RegExp. */
+export function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Valide les paramètres de GET /api/hub/creations (?q=…&limit=…).
+ * @returns {{ value: { q: string, limit: number } } | { error: string }}
+ */
+export function parseHubQuery(query) {
+  const rawQ = query?.q ?? "";
+  if (typeof rawQ !== "string" || rawQ.length > HUB_MAX_QUERY_LENGTH) {
+    return { error: `q doit être un texte de ${HUB_MAX_QUERY_LENGTH} caractères maximum` };
+  }
+
+  const rawLimit = query?.limit;
+  const limit = rawLimit === undefined ? HUB_DEFAULT_LIMIT : Number(rawLimit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > HUB_MAX_LIMIT) {
+    return { error: `limit doit être un entier de 1 à ${HUB_MAX_LIMIT}` };
+  }
+
+  return { value: { q: rawQ.trim(), limit } };
 }
 
 /** Valide un événement et renvoie une copie ne contenant que les champs autorisés. */

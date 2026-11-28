@@ -10,6 +10,7 @@ import bcrypt from "bcryptjs";
 import { User } from "./models/User.js";
 import { Track } from "./models/Track.js";
 import { registerCreationRoutes } from "./routes/creations.js";
+import { registerHubRoutes } from "./routes/hub.js";
 
 // Les fichiers audio restent sur le disque du serveur dans ce TP.
 // MongoDB ne conserve que leurs métadonnées : titre, nom, taille, etc.
@@ -743,6 +744,8 @@ export function createApp() {
 
   // Créations Butterchurn enregistrées (performances piano + effets) : voir routes/creations.js
   registerCreationRoutes(app, auth);
+  // Hub : créations publiées par tous les utilisateurs, voir routes/hub.js
+  registerHubRoutes(app, auth);
 
   /** Gestionnaire central des erreurs connues de l'application. */
   app.use((error, _req, res, next) => {

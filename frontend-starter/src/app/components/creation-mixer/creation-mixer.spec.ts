@@ -87,4 +87,16 @@ describe('CreationMixerComponent', () => {
     expect(emitted[0].remixOf).toEqual(['a', 'b']);
     expect(emitted[0].title).toBe('Mix Intro + Refrain');
   });
+
+  it('présélectionne la création A demandée (remix depuis le hub)', () => {
+    TestBed.configureTestingModule({
+      imports: [CreationMixerComponent],
+      providers: [{ provide: PerformancePlayerService, useValue: player }],
+    });
+    const fixture = TestBed.createComponent(CreationMixerComponent);
+    fixture.componentRef.setInput('creations', [creation('a', 'Intro', 2000), creation('b', 'Refrain', 3000)]);
+    fixture.componentRef.setInput('initialA', 'b');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.form.controls.a.value).toBe('b');
+  });
 });

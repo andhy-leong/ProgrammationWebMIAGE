@@ -197,6 +197,31 @@ export class CreationPadsComponent implements OnDestroy {
     this.updateSlot(creation, null);
   }
 
+  /** Publie la création dans le hub, ou la rend de nouveau privée. */
+  togglePublic(creation: Creation): void {
+    const visibility = creation.visibility === 'public' ? 'private' : 'public';
+    this.busyId.set(creation.id);
+    this.api.setVisibility(creation.id, visibility).subscribe({
+      next: (updated) => {
+        console.debug('[CreationPads] Visibilité changée', updated.id, updated.visibility);
+        this.creations.update((list) => list.map((c) => (c.id === updated.id ? updated : c)));
+        this.busyId.set(null);
+        this.snackBar.open(
+          visibility === 'public' ? `« ${updated.title} » est publiée dans le hub.` : `« ${updated.title} » est de nouveau privée.`,
+          'Fermer',
+          { duration: 3000 },
+        );
+      },
+      error: (error: HttpErrorResponse) => {
+        console.error('[CreationPads] Changement de visibilité impossible', error);
+        this.busyId.set(null);
+        this.snackBar.open(error.error?.message ?? 'Impossible de changer la visibilité.', 'Fermer', {
+          duration: 4000,
+        });
+      },
+    });
+  }
+
   deleteCreation(creation: Creation): void {
     if (!window.confirm(`Supprimer définitivement la création « ${creation.title} » ?`)) {
       return;

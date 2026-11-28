@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, OnDestroy, output } from '@angular/core';
+import { Component, computed, effect, inject, input, OnDestroy, output } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Creation, MAX_CREATION_DURATION_MS, Performance } from '../../shared/models/creation.model';
@@ -7,6 +7,9 @@ import { mixPerformances } from '../../shared/utils/mix-performances';
 
 /** Identifiant de lecture de l'aperçu (distinct de celui des créations). */
 export const MIX_PREVIEW_ID = 'mix-preview';
+
+/** Ce dont le mix a besoin : une création personnelle ou une création publique du hub. */
+export type MixSource = Pick<Creation, 'id' | 'title' | 'durationMs' | 'initialPreset' | 'events'>;
 
 /** Mix prêt à être nommé et sauvegardé par le composant parent. */
 export interface MixResult {
@@ -28,9 +31,13 @@ export interface MixResult {
 export class CreationMixerComponent implements OnDestroy {
   readonly player = inject(PerformancePlayerService);
 
-  readonly creations = input.required<Creation[]>();
+  readonly creations = input.required<readonly MixSource[]>();
   /** Désactive la sauvegarde (une autre création attend déjà d'être enregistrée). */
   readonly disabled = input(false);
+  /** Création choisie d'office comme A (ex. : « Remixer » depuis le hub). */
+  readonly initialA = input<string | null>(null);
+  /** Affiche le panneau déplié. */
+  readonly open = input(false);
   readonly mixReady = output<MixResult>();
 
   readonly maxOffsetSeconds = MAX_CREATION_DURATION_MS / 1000;
@@ -66,6 +73,15 @@ export class CreationMixerComponent implements OnDestroy {
     }
     return mixPerformances(a, b, offset * 1000);
   });
+
+  constructor() {
+    effect(() => {
+      const id = this.initialA();
+      if (id) {
+        this.form.controls.a.setValue(id);
+      }
+    });
+  }
 
   readonly previewing = computed(() => this.player.playingId() === MIX_PREVIEW_ID);
 

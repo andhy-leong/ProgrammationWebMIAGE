@@ -1,0 +1,96 @@
+<section>
+  <div class="hero">
+    <p class="eyebrow">LE HUB</p>
+    <h1>Créations de la communauté</h1>
+    <p>Écoute les performances publiées par les autres, cherche-les par titre et remixe-les avec les tiennes.</p>
+  </div>
+
+  <article class="card hub-player">
+    <app-butterchurn-visualizer />
+  </article>
+
+  <article class="card">
+    <div class="hub-toolbar">
+      <label class="hub-search">
+        <span>Rechercher une création</span>
+        <input
+          type="search"
+          [formControl]="search"
+          [attr.maxlength]="maxQueryLength"
+          placeholder="Titre, par exemple « lune »"
+          autocomplete="off" />
+      </label>
+      @if (search.value) {
+        <button type="button" class="btn-secondary" (click)="clearSearch()">Effacer</button>
+      }
+    </div>
+
+    <h2 class="hub-heading" aria-live="polite">
+      @if (query()) {
+        Résultats pour « {{ query() }} » ({{ creations().length }})
+      } @else {
+        🆕 Récemment ajoutées
+      }
+    </h2>
+
+    @if (error(); as message) {
+      <p class="alert-error" role="alert">
+        {{ message }} <button type="button" class="btn-link" (click)="load(search.value)">Réessayer</button>
+      </p>
+    } @else if (loading() && creations().length === 0) {
+      <p aria-live="polite">⏳ Chargement…</p>
+    } @else if (creations().length === 0) {
+      <p class="hub-empty">
+        @if (query()) {
+          Aucune création publique ne correspond à « {{ query() }} ».
+        } @else {
+          Aucune création publique pour l'instant. Publie les tiennes avec le bouton 🔒 de tes pads.
+        }
+      </p>
+    }
+
+    <ul class="hub-grid" [class.stale]="loading()">
+      @for (creation of creations(); track creation.id) {
+        <li class="hub-card" [class.playing]="player.playingId() === creation.id">
+          <button
+            type="button"
+            class="hub-thumb"
+            (click)="togglePlay(creation)"
+            [attr.aria-label]="(player.playingId() === creation.id ? 'Arrêter ' : 'Écouter ') + creation.title">
+            @if (creation.thumbnail) {
+              <img [src]="creation.thumbnail" alt="" width="192" height="108" />
+            }
+            <span class="hub-play" aria-hidden="true">{{ player.playingId() === creation.id ? '⏹' : '▶' }}</span>
+          </button>
+          <div class="hub-info">
+            <strong class="hub-title" [title]="creation.title">
+              @if (creation.remixOf.length > 0) {<span aria-label="Mix">🔀 </span>}{{ creation.title }}
+            </strong>
+            <small>
+              par {{ isMine(creation) ? 'toi' : creation.ownerName }} · {{ formatDuration(creation.durationMs) }} ·
+              {{ formatDate(creation.createdAt) }}
+            </small>
+          </div>
+          <button type="button" class="btn-secondary hub-remix" (click)="openRemix(creation)"
+            [attr.aria-label]="'Remixer ' + creation.title">🔀 Remixer</button>
+        </li>
+      }
+    </ul>
+  </article>
+
+  @if (remixTarget(); as target) {
+    <article class="card hub-remix-panel" aria-label="Remix">
+      <div class="hub-remix-header">
+        <h2>🔀 Remixer « {{ target.title }} »</h2>
+        <button type="button" class="btn-secondary" (click)="closeRemix()">Fermer</button>
+      </div>
+      <p>Choisis une de tes créations comme B : le mix sera ajouté à tes créations, sans pad.</p>
+      <app-creation-mixer
+        [creations]="mixChoices()"
+        [initialA]="target.id"
+        [open]="true"
+        [disabled]="savingMix()"
+        (mixReady)="saveMix($event)" />
+    </article>
+  }
+</section>

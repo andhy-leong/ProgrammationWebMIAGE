@@ -4,7 +4,16 @@ import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 import { createApp } from "../src/app.js";
 import { Creation, MAX_EVENTS } from "../src/models/Creation.js";
-import { isValidSlot, validateCreationInput } from "../src/validation/creation.js";
+import { User } from "../src/models/User.js";
+import {
+  escapeRegex,
+  HUB_DEFAULT_LIMIT,
+  HUB_MAX_LIMIT,
+  isValidSlot,
+  isValidVisibility,
+  parseHubQuery,
+  validateCreationInput,
+} from "../src/validation/creation.js";
 
 /*
  * Ces tests ne nécessitent pas MongoDB : ils vérifient la validation, le schéma
@@ -162,7 +171,7 @@ test("schéma : visibilité et emplacement hors limites refusés", () => {
 
 // ---------- HTTP (sans accès à la base) ----------
 
-test("HTTP : toutes les routes /api/creations exigent un JWT", async () => {
+test("HTTP : toutes les routes /api/creations et /api/hub exigent un JWT", async () => {
   const id = new mongoose.Types.ObjectId().toString();
   const calls = [
     ["GET", "/api/creations"],
@@ -171,6 +180,9 @@ test("HTTP : toutes les routes /api/creations exigent un JWT", async () => {
     ["PUT", `/api/creations/${id}`],
     ["PUT", `/api/creations/${id}/slot`],
     ["DELETE", `/api/creations/${id}`],
+    ["PUT", `/api/creations/${id}/visibility`],
+    ["GET", "/api/hub/creations"],
+    ["GET", `/api/hub/creations/${id}`],
   ];
   for (const [method, url] of calls) {
     const response = await fetch(base + url, { method });
@@ -210,4 +222,67 @@ test("HTTP : PUT slot et PUT titre invalides renvoient 400", async () => {
     body: JSON.stringify({ title: "   " }),
   });
   assert.equal(title.status, 400);
+});
+
+// ---------- Étape 3 : hub public ----------
+
+test("validation : visibilités autorisées", () => {
+  for (const visibility of ["private", "friends", "public"]) {
+    assert.equal(isValidVisibility(visibility), true);
+  }
+  for (const visibility of ["secret", "", null, undefined, { $ne: null }]) {
+    assert.equal(isValidVisibility(visibility), false);
+  }
+});
+
+test("validation : paramètres de recherche du hub", () => {
+  assert.deepEqual(parseHubQuery({}).value, { q: "", limit: HUB_DEFAULT_LIMIT });
+  assert.deepEqual(parseHubQuery({ q: "  lune ", limit: "10" }).value, { q: "lune", limit: 10 });
+  assert.match(parseHubQuery({ limit: "0" }).error, /limit/);
+  assert.match(parseHubQuery({ limit: String(HUB_MAX_LIMIT + 1) }).error, /limit/);
+  assert.match(parseHubQuery({ limit: "abc" }).error, /limit/);
+  // Express transforme ?q[$ne]=x en objet : refusé
+  assert.match(parseHubQuery({ q: { $ne: "x" } }).error, /q doit/);
+  assert.match(parseHubQuery({ q: ["a", "b"] }).error, /q doit/);
+  assert.match(parseHubQuery({ q: "x".repeat(101) }).error, /q doit/);
+});
+
+test("recherche : le texte saisi est cherché tel quel (pas d'expression régulière)", () => {
+  const pattern = new RegExp(escapeRegex("a.b*(c)?[d]"), "i");
+  assert.equal(pattern.test("A.B*(C)?[D]"), true);
+  assert.equal(pattern.test("axbbbc"), false);
+});
+
+test("schéma : forme publiée dans le hub (sans pad ni e-mail)", () => {
+  const owner = new User({ name: "Ada", email: "ada@example.com" });
+  const creation = new Creation({ ownerId: owner._id, title: "Pub", durationMs: 1000, initialPreset: "X", slot: 3 });
+  // Sans populate : le nom est inconnu, sans erreur
+  assert.equal(creation.toHub().ownerName, "Utilisateur inconnu");
+
+  // Équivalent de populate("ownerId", "name")
+  creation.ownerId = owner;
+  const shape = creation.toHub();
+  assert.equal(shape.slot, undefined);
+  assert.equal(shape.ownerName, "Ada");
+  assert.equal(shape.ownerId, owner.id);
+  assert.equal(JSON.stringify(shape).includes("ada@example.com"), false);
+});
+
+test("HTTP : visibilité invalide et recherche invalide renvoient 400", async () => {
+  const id = new mongoose.Types.ObjectId().toString();
+  const visibility = await fetch(`${base}/api/creations/${id}/visibility`, {
+    method: "PUT",
+    headers: authHeader,
+    body: JSON.stringify({ visibility: "everyone" }),
+  });
+  assert.equal(visibility.status, 400);
+
+  const search = await fetch(`${base}/api/hub/creations?limit=500`, { headers: authHeader });
+  assert.equal(search.status, 400);
+});
+
+test("HTTP : identifiant invalide dans le hub renvoie 404", async () => {
+  const response = await fetch(`${base}/api/hub/creations/pas-un-id`, { headers: authHeader });
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).message, "Création publique inconnue");
 });
