@@ -10,9 +10,9 @@ import { CreationService } from '../../shared/services/creation.service';
 import { FriendService } from '../../shared/services/friend.service';
 import { PerformancePlayerService } from '../../shared/services/performance-player.service';
 import { VisualizerService } from '../../shared/services/visualizer.service';
-import { HubPageComponent, SEARCH_DEBOUNCE_MS } from './hub-page';
+import { HUB_PAGE_SIZE, HubPageComponent, SEARCH_DEBOUNCE_MS } from './hub-page';
 
-function hubCreation(id: string, title: string, ownerId = 'u2'): HubCreation {
+function hubCreation(id: string, title: string, ownerId = 'u2', createdAt = '2026-11-28T10:00:00.000Z'): HubCreation {
   return {
     id,
     ownerId,
@@ -24,18 +24,18 @@ function hubCreation(id: string, title: string, ownerId = 'u2'): HubCreation {
     events: [],
     thumbnail: null,
     remixOf: [],
-    createdAt: '2026-11-28T10:00:00.000Z',
+    createdAt,
     updatedAt: '2026-11-28T10:00:00.000Z',
   };
 }
 
 describe('HubPageComponent', () => {
   /** Une réponse HTTP par appel, que le test émet quand il veut. */
-  let hubCalls: { q: string; response: Subject<HubCreation[]> }[];
+  let hubCalls: { q: string; before?: string; response: Subject<HubCreation[]> }[];
   const api = {
-    hub: vi.fn((q: string) => {
+    hub: vi.fn((q: string, before?: string) => {
       const response = new Subject<HubCreation[]>();
-      hubCalls.push({ q, response });
+      hubCalls.push({ q, before, response });
       return response;
     }),
     list: vi.fn(),
@@ -43,7 +43,18 @@ describe('HubPageComponent', () => {
   };
   const snackBar = { open: vi.fn() };
   let activityResponse: Subject<HubCreation[]>;
-  const friendsApi = { activity: vi.fn(() => (activityResponse = new Subject<HubCreation[]>())) };
+  const friendsApi = { activity: vi.fn((_before?: string) => (activityResponse = new Subject<HubCreation[]>())) };
+
+  /** Une page pleine : `count` créations, de plus en plus anciennes. */
+  const page = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      hubCreation(
+        `${prefix}${i}`,
+        `${prefix} ${i}`,
+        'u2',
+        new Date(Date.UTC(2026, 10, 28, 10, 0, 0) - i * 1000).toISOString(),
+      ),
+    );
 
   const setup = () => {
     TestBed.configureTestingModule({
@@ -156,5 +167,88 @@ describe('HubPageComponent', () => {
     activityResponse.error({ error: { message: 'Erreur serveur' } });
     expect(hub.activity()).toEqual([]);
     expect(hub.activityError()).toBe('Erreur serveur');
+  });
+
+  it('« Voir plus » : demande la page suivante avant la dernière création et l’ajoute', () => {
+    const hub = setup();
+    const first = page('a', HUB_PAGE_SIZE);
+    hubCalls[0].response.next(first);
+    expect(hub.canLoadMore()).toBe(true);
+
+    hub.loadMore();
+    hub.loadMore(); // ignoré : une page est déjà en cours
+    expect(hubCalls).toHaveLength(2);
+    expect(hubCalls[1]).toMatchObject({ q: '', before: first[first.length - 1].createdAt });
+    expect(hub.loadingMore()).toBe(true);
+
+    hubCalls[1].response.next([hubCreation('b0', 'Dernière', 'u2', '2026-11-27T10:00:00.000Z')]);
+    expect(hub.creations()).toHaveLength(HUB_PAGE_SIZE + 1);
+    expect(hub.loadingMore()).toBe(false);
+    expect(hub.canLoadMore()).toBe(false); // page incomplète : c'était la fin
+  });
+
+  it('« Voir plus » : une page arrivée après une nouvelle recherche est ignorée', () => {
+    const hub = setup();
+    hubCalls[0].response.next(page('a', HUB_PAGE_SIZE));
+    hub.loadMore();
+    hub.search.setValue('lune');
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    hubCalls[2].response.next([hubCreation('l1', 'Lune')]);
+    hubCalls[1].response.next(page('old', 3));
+    expect(hub.creations().map((c) => c.title)).toEqual(['Lune']);
+    expect(hub.loadingMore()).toBe(false);
+  });
+
+  it('« Voir plus » : pas de bouton si la première page est incomplète, et erreur signalée', () => {
+    const hub = setup();
+    hubCalls[0].response.next([hubCreation('c1', 'Seule')]);
+    expect(hub.canLoadMore()).toBe(false);
+
+    hub.selectTab('friends');
+    activityResponse.next(page('f', HUB_PAGE_SIZE));
+    expect(hub.canLoadMore()).toBe(true);
+    hub.loadMore();
+    expect(friendsApi.activity).toHaveBeenLastCalledWith(hub.displayed()[HUB_PAGE_SIZE - 1].createdAt);
+    activityResponse.error({ error: { message: 'Hors ligne' } });
+    expect(hub.loadingMore()).toBe(false);
+    expect(hub.activity()).toHaveLength(HUB_PAGE_SIZE);
+    expect(snackBar.open).toHaveBeenCalledWith('Hors ligne', 'Fermer', expect.anything());
+  });
+
+  it('onglet Amis : « Voir plus » ajoute la suite de l’activité', () => {
+    const hub = setup();
+    hub.selectTab('friends');
+    activityResponse.next(page('f', HUB_PAGE_SIZE));
+    hub.loadMore();
+    activityResponse.next(page('g', 2));
+    expect(hub.displayed()).toHaveLength(HUB_PAGE_SIZE + 2);
+    expect(hub.canLoadMore()).toBe(false);
+  });
+
+  it('onglets au clavier : flèches, Début et Fin changent d’onglet et déplacent le focus', () => {
+    const hub = setup();
+    const tablist = document.createElement('div');
+    tablist.innerHTML = '<button id="tab-recent"></button><button id="tab-friends"></button>';
+    document.body.appendChild(tablist);
+    const press = (key: string) => {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true });
+      Object.defineProperty(event, 'currentTarget', { value: tablist });
+      hub.onTabKeydown(event);
+      return event;
+    };
+
+    expect(press('ArrowRight').defaultPrevented).toBe(true);
+    expect(hub.tab()).toBe('friends');
+    expect(document.activeElement?.id).toBe('tab-friends');
+    press('ArrowRight'); // on boucle
+    expect(hub.tab()).toBe('recent');
+    press('End');
+    expect(hub.tab()).toBe('friends');
+    press('Home');
+    expect(hub.tab()).toBe('recent');
+    press('ArrowLeft');
+    expect(hub.tab()).toBe('friends');
+    expect(press('a').defaultPrevented).toBe(false);
+    tablist.remove();
   });
 });

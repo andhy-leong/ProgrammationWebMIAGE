@@ -2,10 +2,8 @@ import mongoose from "mongoose";
 import { Creation } from "../models/Creation.js";
 import { findFriendIds, Friendship } from "../models/Friendship.js";
 import { User } from "../models/User.js";
+import { parseHubQuery, withBefore } from "../validation/creation.js";
 import { splitFriendships, toFriendView, validateInviteInput } from "../validation/friend.js";
-
-/** Nombre de créations renvoyées par le fil d'activité des amis. */
-const ACTIVITY_LIMIT = 24;
 
 /** Middleware : un identifiant qui n'est pas un ObjectId ne peut pas exister (404). */
 function validId(req, res, next) {
@@ -28,7 +26,7 @@ export function registerFriendRoutes(app, auth) {
   app.get("/api/friends", auth, async (req, res, next) => {
     try {
       const friendships = await withNames(
-        Friendship.find({ $or: [{ requester: req.auth.sub }, { recipient: req.auth.sub }] }).sort({ createdAt: -1 }),
+        Friendship.find({ $or: [{ requester: req.auth.sub }, { recipient: req.auth.sub }] }).sort({ createdAt: -1, _id: -1 }),
       );
       const result = splitFriendships(friendships, req.auth.sub);
       console.log(
@@ -141,16 +139,24 @@ export function registerFriendRoutes(app, auth) {
     }
   });
 
-  /** Activité des amis : leurs dernières créations partagées (amis ou publiques). */
+  /** Activité des amis : leurs dernières créations partagées (amis ou publiques), paginée avec ?before=. */
   app.get("/api/friends/activity", auth, async (req, res, next) => {
+    const { value, error } = parseHubQuery({ limit: req.query.limit, before: req.query.before });
+    if (error) {
+      console.warn(`[friends] Activité refusée : ${error}`);
+      return res.status(400).json({ message: error });
+    }
+
     try {
       const friendIds = await findFriendIds(req.auth.sub);
       const creations =
         friendIds.length === 0
           ? []
-          : await Creation.find({ ownerId: { $in: friendIds }, visibility: { $in: ["friends", "public"] } })
-              .sort({ createdAt: -1 })
-              .limit(ACTIVITY_LIMIT)
+          : await Creation.find(
+              withBefore({ ownerId: { $in: friendIds }, visibility: { $in: ["friends", "public"] } }, value.before),
+            )
+              .sort({ createdAt: -1, _id: -1 })
+              .limit(value.limit)
               .populate("ownerId", "name");
       console.log(`[friends] Activité : ${creations.length} création(s) de ${friendIds.length} ami(s)`);
       res.json(creations.map((creation) => creation.toHub()));

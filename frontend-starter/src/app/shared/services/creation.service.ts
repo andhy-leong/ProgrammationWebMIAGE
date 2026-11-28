@@ -35,10 +35,19 @@ export class CreationService {
     return this.http.delete<void>(`/api/creations/${id}`);
   }
 
-  /** Hub : créations publiques récentes, filtrées par titre si `q` est renseigné. */
-  hub(q = ''): Observable<HubCreation[]> {
+  /**
+   * Hub : créations publiques récentes, filtrées par titre si `q` est renseigné.
+   * `before` (pagination) : date de création de la dernière création déjà affichée.
+   */
+  hub(q = '', before?: string): Observable<HubCreation[]> {
+    let params = new HttpParams();
     const query = q.trim();
-    const params = query ? new HttpParams().set('q', query) : undefined;
+    if (query) {
+      params = params.set('q', query);
+    }
+    if (before) {
+      params = params.set('before', before);
+    }
     return this.http.get<HubCreation[]>('/api/hub/creations', { params });
   }
 }

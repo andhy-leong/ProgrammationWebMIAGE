@@ -104,3 +104,5 @@ input:focus-visible {
   background: #1d755e;
   border-color: #1d755e;
 }
+
+.hub-more { display: flex; justify-content: center; margin-top: 1rem; }

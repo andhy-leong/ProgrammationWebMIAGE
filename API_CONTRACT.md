@@ -27,13 +27,13 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | PUT | `/creations/:id/slot` | `{slot}` + JWT | `200 Creation` |
 | PUT | `/creations/:id/visibility` | `{visibility}` + JWT | `200 Creation` |
 | DELETE | `/creations/:id` | JWT | `204` |
-| GET | `/hub/creations?q=&limit=24` | JWT | `200 HubCreation[]` |
+| GET | `/hub/creations?q=&limit=24&before=` | JWT | `200 HubCreation[]` |
 | GET | `/hub/creations/:id` | JWT | `200 HubCreation` |
 | GET | `/friends` | JWT | `200 {friends,incoming,outgoing}` |
 | POST | `/friends/requests` | `{email}` + JWT | `201 Friend` (ou `200` si acceptée) |
 | PUT | `/friends/requests/:id/accept` | JWT | `200 Friend` |
 | DELETE | `/friends/:id` | JWT | `204` |
-| GET | `/friends/activity` | JWT | `200 HubCreation[]` |
+| GET | `/friends/activity?limit=24&before=` | JWT | `200 HubCreation[]` |
 
 ### `PUT /tracks/:id` - renommer une piste
 
@@ -180,8 +180,9 @@ Le hub montre les créations dont `visibility` vaut `public`, quel que soit leur
 - **Paramètres de requête** :
   - `q` (optionnel) : texte cherché dans le titre, sans tenir compte des majuscules, 100 caractères maximum. Le texte est cherché tel quel (les caractères spéciaux n'ont pas de sens particulier).
   - `limit` (optionnel) : entier de 1 à 50, 24 par défaut.
+  - `before` (optionnel, pagination) : date ISO 8601 ; seules les créations créées **avant** cette date sont renvoyées. Pour la page suivante, envoyer le `createdAt` de la dernière création reçue. S'il y a moins de `limit` résultats, il n'y a pas de page suivante.
 - **Réponse** : `200 HubCreation[]`, des plus récentes aux plus anciennes.
-- **Erreurs** : `400` si `q` ou `limit` est invalide, `401`.
+- **Erreurs** : `400` si `q`, `limit` ou `before` est invalide, `401`.
 
 ### `GET /hub/creations/:id` - lire une création publique ou partagée par un ami
 
@@ -242,5 +243,6 @@ Deux utilisateurs deviennent amis quand l'un invite l'autre (par son e-mail) et 
 ### `GET /friends/activity` - activité de mes amis
 
 - **Authentification** : JWT obligatoire.
-- **Réponse** : `200 HubCreation[]` : les 24 dernières créations de mes amis en visibilité `friends` ou `public`, des plus récentes aux plus anciennes (`[]` sans ami).
-- **Erreurs** : `401`.
+- **Paramètres de requête** : `limit` (1 à 50, 24 par défaut) et `before` (pagination), comme pour `GET /hub/creations`.
+- **Réponse** : `200 HubCreation[]` : les dernières créations de mes amis en visibilité `friends` ou `public`, des plus récentes aux plus anciennes (`[]` sans ami).
+- **Erreurs** : `400` si `limit` ou `before` est invalide, `401`.

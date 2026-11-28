@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { HubCreation } from '../models/creation.model';
@@ -28,8 +28,9 @@ export class FriendService {
     return this.http.delete<void>(`/api/friends/${id}`);
   }
 
-  /** Dernières créations partagées par mes amis. */
-  activity(): Observable<HubCreation[]> {
-    return this.http.get<HubCreation[]>('/api/friends/activity');
+  /** Dernières créations partagées par mes amis ; `before` pour la page suivante. */
+  activity(before?: string): Observable<HubCreation[]> {
+    const params = before ? new HttpParams().set('before', before) : undefined;
+    return this.http.get<HubCreation[]>('/api/friends/activity', { params });
   }
 }

@@ -45,7 +45,7 @@ export function registerCreationRoutes(app, auth) {
   app.get("/api/creations", auth, async (req, res, next) => {
     try {
       const creations = await Creation.find({ ownerId: req.auth.sub })
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: -1, _id: -1 })
         .limit(LIST_LIMIT);
       console.log(`[creations] ${creations.length} création(s) envoyée(s) pour ${req.auth.sub}`);
       res.json(creations.map((creation) => creation.toPublic()));

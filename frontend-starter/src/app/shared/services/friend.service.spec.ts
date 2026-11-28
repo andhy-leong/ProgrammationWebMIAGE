@@ -25,7 +25,13 @@ describe('FriendService', () => {
     service.activity().subscribe();
     const activity = httpMock.expectOne('/api/friends/activity');
     expect(activity.request.method).toBe('GET');
+    expect(activity.request.params.has('before')).toBe(false);
     activity.flush([]);
+
+    service.activity('2026-11-28T10:00:00.000Z').subscribe();
+    const next = httpMock.expectOne((req) => req.url === '/api/friends/activity');
+    expect(next.request.params.get('before')).toBe('2026-11-28T10:00:00.000Z');
+    next.flush([]);
   });
 
   it('invite() envoie l’e-mail sans espaces autour', () => {

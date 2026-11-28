@@ -53,7 +53,22 @@ export function parseHubQuery(query) {
     return { error: `limit doit être un entier de 1 à ${HUB_MAX_LIMIT}` };
   }
 
-  return { value: { q: rawQ.trim(), limit } };
+  // Pagination : `before` = date de création de la dernière création déjà reçue
+  const rawBefore = query?.before;
+  let before = null;
+  if (rawBefore !== undefined) {
+    before = typeof rawBefore === "string" ? new Date(rawBefore) : null;
+    if (!before || Number.isNaN(before.getTime())) {
+      return { error: "before doit être une date ISO 8601" };
+    }
+  }
+
+  return { value: { q: rawQ.trim(), limit, before } };
+}
+
+/** Ajoute à un filtre MongoDB la condition de pagination `before` (créations plus anciennes). */
+export function withBefore(filter, before) {
+  return before ? { ...filter, createdAt: { $lt: before } } : filter;
 }
 
 /** Valide un événement et renvoie une copie ne contenant que les champs autorisés. */

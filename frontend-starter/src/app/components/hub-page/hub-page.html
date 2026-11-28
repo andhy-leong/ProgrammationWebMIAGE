@@ -6,16 +6,20 @@
   </div>
 
   <article class="card hub-player">
-    <app-butterchurn-visualizer />
+    <!-- Pas de piano sur cette page : l'interrupteur « pleine page » n'aurait pas d'effet -->
+    <app-butterchurn-visualizer [showImmersiveSwitch]="false" />
   </article>
 
-  <div class="hub-tabs" role="tablist" aria-label="Sections du hub">
+  <!-- Un seul onglet est dans l'ordre de tabulation ; les flèches passent de l'un à l'autre -->
+  <div class="hub-tabs" role="tablist" aria-label="Sections du hub" (keydown)="onTabKeydown($event)">
     <button type="button" role="tab" id="tab-recent" aria-controls="panel-hub"
-      [attr.aria-selected]="tab() === 'recent'" [class.active]="tab() === 'recent'" (click)="selectTab('recent')">
+      [attr.aria-selected]="tab() === 'recent'" [attr.tabindex]="tab() === 'recent' ? 0 : -1"
+      [class.active]="tab() === 'recent'" (click)="selectTab('recent')">
       🌍 Public
     </button>
     <button type="button" role="tab" id="tab-friends" aria-controls="panel-hub"
-      [attr.aria-selected]="tab() === 'friends'" [class.active]="tab() === 'friends'" (click)="selectTab('friends')">
+      [attr.aria-selected]="tab() === 'friends'" [attr.tabindex]="tab() === 'friends' ? 0 : -1"
+      [class.active]="tab() === 'friends'" (click)="selectTab('friends')">
       👥 Amis
     </button>
   </div>
@@ -82,7 +86,7 @@
       }
     }
 
-    <ul class="hub-grid" [class.stale]="tab() === 'recent' && loading()">
+    <ul class="hub-grid" [class.stale]="tab() === 'recent' && loading()" [attr.aria-busy]="loading() || loadingMore()">
       @for (creation of displayed(); track creation.id) {
         <li class="hub-card" [class.playing]="player.playingId() === creation.id">
           <button
@@ -112,6 +116,14 @@
         </li>
       }
     </ul>
+
+    @if (canLoadMore()) {
+      <div class="hub-more">
+        <button type="button" class="btn-secondary" (click)="loadMore()" [disabled]="loadingMore()">
+          {{ loadingMore() ? '⏳ Chargement…' : 'Voir plus' }}
+        </button>
+      </div>
+    }
   </article>
 
   @if (remixTarget(); as target) {

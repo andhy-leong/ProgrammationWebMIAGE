@@ -12,6 +12,7 @@ import {
   isValidSlot,
   isValidVisibility,
   parseHubQuery,
+  withBefore,
   validateCreationInput,
 } from "../src/validation/creation.js";
 
@@ -236,8 +237,15 @@ test("validation : visibilités autorisées", () => {
 });
 
 test("validation : paramètres de recherche du hub", () => {
-  assert.deepEqual(parseHubQuery({}).value, { q: "", limit: HUB_DEFAULT_LIMIT });
-  assert.deepEqual(parseHubQuery({ q: "  lune ", limit: "10" }).value, { q: "lune", limit: 10 });
+  assert.deepEqual(parseHubQuery({}).value, { q: "", limit: HUB_DEFAULT_LIMIT, before: null });
+  assert.deepEqual(parseHubQuery({ q: "  lune ", limit: "10" }).value, { q: "lune", limit: 10, before: null });
+  // Pagination
+  const date = "2026-11-28T10:00:00.000Z";
+  assert.equal(parseHubQuery({ before: date }).value.before.toISOString(), date);
+  assert.match(parseHubQuery({ before: "hier" }).error, /before/);
+  assert.match(parseHubQuery({ before: { $gt: "" } }).error, /before/);
+  assert.deepEqual(withBefore({ visibility: "public" }, null), { visibility: "public" });
+  assert.deepEqual(withBefore({ visibility: "public" }, new Date(date)), { visibility: "public", createdAt: { $lt: new Date(date) } });
   assert.match(parseHubQuery({ limit: "0" }).error, /limit/);
   assert.match(parseHubQuery({ limit: String(HUB_MAX_LIMIT + 1) }).error, /limit/);
   assert.match(parseHubQuery({ limit: "abc" }).error, /limit/);

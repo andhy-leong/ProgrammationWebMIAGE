@@ -1,4 +1,4 @@
-import { afterNextRender, Component, DestroyRef, ElementRef, inject, viewChild } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, ElementRef, inject, input, viewChild } from '@angular/core';
 import { ImmersiveModeService } from '../../shared/services/immersive-mode.service';
 import { VisualizerService } from '../../shared/services/visualizer.service';
 
@@ -15,6 +15,8 @@ import { VisualizerService } from '../../shared/services/visualizer.service';
 export class ButterchurnVisualizerComponent {
   readonly visualizer = inject(VisualizerService);
   readonly immersive = inject(ImmersiveModeService);
+  /** Masque l'interrupteur « pleine page » sur les pages sans piano (hub). */
+  readonly showImmersiveSwitch = input(true);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
   constructor() {

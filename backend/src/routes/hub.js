@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { Creation } from "../models/Creation.js";
 import { sharedWith } from "../models/Friendship.js";
-import { escapeRegex, parseHubQuery } from "../validation/creation.js";
+import { escapeRegex, parseHubQuery, withBefore } from "../validation/creation.js";
 
 /**
  * Déclare les routes du hub : les créations publiées par tous les utilisateurs.
@@ -23,8 +23,8 @@ export function registerHubRoutes(app, auth) {
     }
 
     try {
-      const creations = await Creation.find(filter)
-        .sort({ createdAt: -1 })
+      const creations = await Creation.find(withBefore(filter, value.before))
+        .sort({ createdAt: -1, _id: -1 })
         .limit(value.limit)
         .populate("ownerId", "name");
       console.log(`[hub] ${creations.length} création(s) publique(s) envoyée(s) (q="${value.q}")`);

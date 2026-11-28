@@ -28,9 +28,11 @@
   <button type="button" (click)="visualizer.randomPreset()" [disabled]="!visualizer.ready()">🎲 Effet au hasard</button>
 
   <!-- Interrupteur : plein écran quand on joue du piano -->
-  <label class="switch">
-    <input type="checkbox" role="switch" [checked]="immersive.enabled()" (change)="toggleImmersive($event)" />
-    <span class="switch-track" aria-hidden="true"></span>
-    <span>Pleine page quand je joue : <strong>{{ immersive.enabled() ? 'ON' : 'OFF' }}</strong></span>
-  </label>
+  @if (showImmersiveSwitch()) {
+    <label class="switch">
+      <input type="checkbox" role="switch" [checked]="immersive.enabled()" (change)="toggleImmersive($event)" />
+      <span class="switch-track" aria-hidden="true"></span>
+      <span>Pleine page quand je joue : <strong>{{ immersive.enabled() ? 'ON' : 'OFF' }}</strong></span>
+    </label>
+  }
 </div>

@@ -18,6 +18,8 @@ import { FriendsPanelComponent } from '../friends-panel/friends-panel';
 export const SEARCH_DEBOUNCE_MS = 300;
 /** Même limite que l'API (paramètre q). */
 export const HUB_QUERY_MAX_LENGTH = 100;
+/** Taille d'une page renvoyée par l'API (hub et activité). */
+export const HUB_PAGE_SIZE = 24;
 
 export type HubTab = 'recent' | 'friends';
 
@@ -52,14 +54,20 @@ export class HubPageComponent implements OnDestroy {
   readonly error = signal<string | null>(null);
   /** Texte de la dernière recherche affichée ('' = créations récentes). */
   readonly query = signal('');
+  /** Une page complète a été reçue : il peut y en avoir d'autres. */
+  readonly hasMore = signal(false);
+  readonly loadingMore = signal(false);
 
   readonly tab = signal<HubTab>('recent');
   /** Activité des amis (chargée à la première ouverture de l'onglet). */
   readonly activity = signal<HubCreation[] | null>(null);
   readonly activityError = signal<string | null>(null);
+  readonly activityHasMore = signal(false);
 
   /** Les créations affichées dans la grille selon l'onglet. */
   readonly displayed = computed(() => (this.tab() === 'friends' ? (this.activity() ?? []) : this.creations()));
+  /** Bouton « Voir plus » de l'onglet affiché. */
+  readonly canLoadMore = computed(() => (this.tab() === 'friends' ? this.activityHasMore() : this.hasMore()));
 
   /** Création publique choisie pour un remix, et mes créations pour la mixer avec. */
   readonly remixTarget = signal<HubCreation | null>(null);
@@ -75,6 +83,7 @@ export class HubPageComponent implements OnDestroy {
 
   /** Numéro de la dernière requête : une réponse plus ancienne arrivée en retard est ignorée. */
   private requestId = 0;
+  private activityRequestId = 0;
 
   constructor() {
     this.load('');
@@ -100,6 +109,7 @@ export class HubPageComponent implements OnDestroy {
         console.debug('[HubPage] Créations publiques chargées', list.length, query);
         this.creations.set(list);
         this.query.set(query);
+        this.hasMore.set(list.length >= HUB_PAGE_SIZE);
         this.loading.set(false);
       },
       error: (error: HttpErrorResponse) => {
@@ -113,6 +123,64 @@ export class HubPageComponent implements OnDestroy {
     });
   }
 
+  /** Page suivante de l'onglet affiché, à partir de la dernière création reçue. */
+  loadMore(): void {
+    const list = this.displayed();
+    const last = list[list.length - 1];
+    if (!last || this.loadingMore()) {
+      return;
+    }
+    this.loadingMore.set(true);
+
+    if (this.tab() === 'friends') {
+      const requestId = this.activityRequestId;
+      this.friendsApi.activity(last.createdAt).subscribe({
+        next: (page) => {
+          this.loadingMore.set(false);
+          if (requestId === this.activityRequestId) {
+            this.activity.update((current) => [...(current ?? []), ...page]);
+            this.activityHasMore.set(page.length >= HUB_PAGE_SIZE);
+          }
+        },
+        error: (error: HttpErrorResponse) => this.loadMoreFailed(error),
+      });
+      return;
+    }
+
+    // Une nouvelle recherche lancée entre-temps rend cette page inutile
+    const requestId = this.requestId;
+    this.api.hub(this.query(), last.createdAt).subscribe({
+      next: (page) => {
+        this.loadingMore.set(false);
+        if (requestId === this.requestId) {
+          console.debug('[HubPage] Page suivante chargée', page.length);
+          this.creations.update((current) => [...current, ...page]);
+          this.hasMore.set(page.length >= HUB_PAGE_SIZE);
+        }
+      },
+      error: (error: HttpErrorResponse) => this.loadMoreFailed(error),
+    });
+  }
+
+  /** Onglets au clavier (motif WAI-ARIA) : flèches gauche/droite, Début et Fin. */
+  onTabKeydown(event: KeyboardEvent): void {
+    const tabs: HubTab[] = ['recent', 'friends'];
+    const index = tabs.indexOf(this.tab());
+    const targets: Record<string, HubTab> = {
+      ArrowRight: tabs[(index + 1) % tabs.length],
+      ArrowLeft: tabs[(index - 1 + tabs.length) % tabs.length],
+      Home: tabs[0],
+      End: tabs[tabs.length - 1],
+    };
+    const target = targets[event.key];
+    if (!target) {
+      return;
+    }
+    event.preventDefault();
+    this.selectTab(target);
+    (event.currentTarget as HTMLElement).querySelector<HTMLElement>(`#tab-${target}`)?.focus();
+  }
+
   selectTab(tab: HubTab): void {
     this.tab.set(tab);
     if (tab === 'friends' && this.activity() === null) {
@@ -121,18 +189,32 @@ export class HubPageComponent implements OnDestroy {
   }
 
   loadActivity(): void {
+    const requestId = ++this.activityRequestId;
     this.activityError.set(null);
     this.friendsApi.activity().subscribe({
       next: (list) => {
+        if (requestId !== this.activityRequestId) {
+          return;
+        }
         console.debug('[HubPage] Activité des amis chargée', list.length);
         this.activity.set(list);
+        this.activityHasMore.set(list.length >= HUB_PAGE_SIZE);
       },
       error: (error: HttpErrorResponse) => {
+        if (requestId !== this.activityRequestId) {
+          return;
+        }
         console.error("[HubPage] Chargement de l'activité impossible", error);
         this.activityError.set(error.error?.message ?? "Impossible de charger l'activité de tes amis.");
         this.activity.set([]);
       },
     });
+  }
+
+  private loadMoreFailed(error: HttpErrorResponse): void {
+    console.error('[HubPage] Page suivante impossible à charger', error);
+    this.loadingMore.set(false);
+    this.snackBar.open(error.error?.message ?? 'Impossible de charger la suite.', 'Fermer', { duration: 4000 });
   }
 
   clearSearch(): void {

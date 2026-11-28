@@ -102,5 +102,10 @@ describe('CreationService', () => {
     const search = httpMock.expectOne((req) => req.url === '/api/hub/creations');
     expect(search.request.params.get('q')).toBe('lune');
     search.flush([]);
+
+    service.hub('lune', '2026-11-28T10:00:00.000Z').subscribe();
+    const next = httpMock.expectOne((req) => req.url === '/api/hub/creations');
+    expect(next.request.params.get('before')).toBe('2026-11-28T10:00:00.000Z');
+    next.flush([]);
   });
 });

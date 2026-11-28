@@ -39,7 +39,7 @@ Application orientée musique : à partir du prototype *Guitar Practice Cloud* (
 2. **Mix de deux créations (superposition) et remix** — *réalisée*.
 3. **Hub public : visibilité, créations récentes, recherche** — *réalisée*.
 4. **Amis : invitations, partage, arrêt du partage, activité des amis** — *réalisée*.
-5. Finitions, tests de bout en bout, rapport final.
+5. **Finitions : tests de bout en bout, pagination, accessibilité, rapport final** — *réalisée*.
 
 ## 3. Travail réalisé
 
@@ -95,6 +95,17 @@ Points notables :
 - **Ce que voit un ami** : son nom uniquement, jamais son e-mail (même après une invitation par e-mail).
 - **Suppression de compte** : `DELETE /api/users/me` supprime désormais aussi les créations et les relations d'amitié de l'utilisateur (sinon ses anciens amis verraient un « utilisateur inconnu »).
 
+### Étape 5 : finitions
+
+- **Tests de bout en bout sur une base dédiée** : `backend/test/integration.test.js` lance une vraie base MongoDB **en mémoire** (`mongodb-memory-server`, dépendance de développement uniquement), démarre l'API sur un port libre et fait dialoguer plusieurs comptes par HTTP. Rien n'est écrit dans Atlas et la base disparaît à la fin. Les comptes de test ont un mot de passe aléatoire, jamais affiché. C'est ce qui manquait à l'étape 4 : le parcours entre deux comptes est maintenant vérifié de bout en bout.
+- **Pagination** du hub et de l'activité des amis, par **curseur** : `?before=<createdAt de la dernière création reçue>` renvoie les créations plus anciennes. Contrairement à `?page=2`, une création publiée entre deux pages ne décale pas la liste (pas de doublon ni de trou). Tri `{ createdAt: -1, _id: -1 }` pour un ordre stable. `before` invalide → 400.
+  - Côté page `/hub` : bouton **« Voir plus »** affiché quand la dernière page reçue était pleine (24) ; il ajoute la suite à la liste. Une page qui arrive après une nouvelle recherche est ignorée ; une erreur affiche un message sans perdre la liste déjà chargée.
+- **Revue d'accessibilité** :
+  - onglets Public / Amis au **clavier** selon le motif WAI-ARIA (`←` `→` `Début` `Fin`, un seul onglet dans l'ordre de tabulation, le focus suit l'onglet choisi) ;
+  - `aria-busy` sur la liste pendant un chargement ;
+  - l'interrupteur « pleine page quand je joue » est masqué sur le hub, où il n'y a pas de piano (nouvelle entrée `showImmersiveSwitch` du visualiseur).
+- Les tests d'intégration n'ont pas révélé de nouveau bug. Ils confirment la suppression en cascade ajoutée à l'étape 4 : les créations et les relations disparaissent avec le compte.
+
 ### Backend (Express + Mongoose)
 
 - Modèle `models/Creation.js` (propriétaire, titre, visibilité, pad, durée, effet de départ, événements, miniature).
@@ -105,20 +116,30 @@ Points notables :
   Un pad ne contient qu'une création : en ranger une autre libère l'ancienne.
 - *(étape 2)* Champ `remixOf` (au plus 2 identifiants de `Creation`) : la validation refuse tout ce qui n'est pas un ObjectId (dont les opérateurs MongoDB) et retire les doublons ; `POST` vérifie que les créations d'origine appartiennent à l'utilisateur connecté (sinon `400`).
 - *(étape 3)* Routes du hub dans `routes/hub.js` : `GET /api/hub/creations?q=&limit=` (créations publiques, plus récentes d'abord, `populate` du seul nom de l'auteur) et `GET /api/hub/creations/:id` (404 si la création n'est pas publique). Le texte cherché est **échappé** avant d'être utilisé dans `$regex` : impossible d'envoyer une expression régulière coûteuse ou un opérateur MongoDB (`?q[$ne]=` est refusé avec 400). Index `{ visibility, createdAt }` pour la liste du hub. Un mix peut désormais citer une création publique d'un autre utilisateur.
+- *(étape 5)* Paramètre `before` sur `GET /api/hub/creations` et `GET /api/friends/activity` (validé par `parseHubQuery`, appliqué par `withBefore`).
 - Limite du corps JSON relevée à 1 Mo.
 - **`API_CONTRACT.md`** mis à jour (méthode, URL, authentification, paramètres, corps, réponses, erreurs).
 
 ## 4. Tests
 
-### Backend — `npm test` (dans `backend/`) : **36 / 36**
+### Backend — `npm test` (dans `backend/`) : **42 / 42**
 
 7 tests existants + 21 nouveaux (`test/creations.test.js`, dont 2 pour l'étape 2 : validation de `remixOf` et schéma ; 6 pour l'étape 3 : visibilités, paramètres de recherche dont `q` objet ou tableau, échappement de la recherche, forme publiée dans le hub sans pad ni e-mail, 400 sur visibilité ou `limit` invalides, 404 sur identifiant invalide ; les 3 nouvelles routes exigent un JWT).
 
 *(étape 4)* `test/friends.test.js` (8) : e-mail d'invitation normalisé, e-mails absents/invalides/injectés refusés, vue d'une relation (sens, pas d'e-mail), tri amis / reçues / envoyées, schéma (statut par défaut et contrôlé, `otherUserId`, index unique), 401 sur les 5 routes, 400 sur e-mail invalide, 404 sur identifiant invalide. : validation (nettoyage, tri, champs ignorés, titre/durée/effet obligatoires, événements invalides, limite d'événements, miniature, pads), schéma Mongoose (valeurs par défaut, relation `User`, énumérations), HTTP sans base (401 sur les 6 routes, 400 sur corps invalide, 404 sur identifiant invalide, 400 sur pad/titre invalides).
 
-### Frontend — `npm test` (dans `frontend-starter/`) : **56 / 56**
+*(étape 5)* `test/integration.test.js` (6), sur la base MongoDB en mémoire :
 
-4 tests existants + 52 nouveaux :
+- pads : un pad ne contient qu'une création ; un autre compte ne voit, ne supprime ni ne publie les créations d'autrui (404) ;
+- hub : seules les créations publiques, recherche, plus récentes d'abord, pas de pad ni d'e-mail, pagination avec `before` ;
+- amis, parcours complet entre deux comptes : rien de visible avant l'amitié (ni activité, ni lecture, ni remix), invitation avec un e-mail en majuscules, doublon (409) et auto-invitation (400) refusés, seul le destinataire accepte, création « amis » visible et remixable mais pas la privée, **arrêt du partage** en repassant en privée, partage rétabli puis **retrait de l'ami** ;
+- invitations croisées acceptées d'office, refus, annulation, relation d'un tiers non supprimable, adresse inconnue (404) ;
+- activité paginée, publiques et « amis » seulement, `before` invalide (400) ;
+- suppression de compte : créations et relations supprimées, plus rien chez l'ancien ami.
+
+### Frontend — `npm test` (dans `frontend-starter/`) : **61 / 61**
+
+4 tests existants + 57 nouveaux :
 
 - `recorder.service.spec.ts` (6) : rien n'est enregistré avant `start()`, horodatage et durée des notes, fermeture des notes encore enfoncées, tri chronologique, limite de 10 min, durée minimale de 1 ms.
 - `performance-player.service.spec.ts` (4) : effet de départ, événements rejoués à leur instant, `stop()`, une nouvelle lecture remplace la précédente.
@@ -126,8 +147,8 @@ Points notables :
 - `immersive-mode.service.spec.ts` (5) : activé par défaut, retour après inactivité, délai relancé à chaque touche, Échap, interrupteur OFF mémorisé.
 - *(étape 2)* `mix-performances.spec.ts` (6) : ordre chronologique, décalage de B et ajout de son effet de départ, priorité de A à instant égal, A et B non modifiées, décalage négatif ramené à 0, limites de l'API.
 - *(étape 2)* `creation-mixer.spec.ts` (6) : pas de mix sans A et B, calcul avec décalage, décalage négatif refusé, écoute/arrêt de l'aperçu, envoi du mix avec `remixOf` et titre, présélection de A (étape 3).
-- *(étape 3)* `hub-page.spec.ts` (7) : liste récente au chargement, recherche après la pause de frappe (une seule requête), réponse en retard ignorée, « par toi », remix enregistré sans pad avec `remixOf` ; *(étape 4)* onglet Amis chargé une seule fois et affiché à la place du public, erreur d'activité.
-- *(étape 4)* `friend.service.spec.ts` (3) : routes et méthodes HTTP des amis.
+- *(étape 3)* `hub-page.spec.ts` (7) : liste récente au chargement, recherche après la pause de frappe (une seule requête), réponse en retard ignorée, « par toi », remix enregistré sans pad avec `remixOf` ; *(étape 4)* onglet Amis chargé une seule fois et affiché à la place du public, erreur d'activité ; *(étape 5, 12 au total)* « Voir plus » (requête avec `before`, ajout, double clic ignoré, fin de liste), page ignorée après une nouvelle recherche, erreur sans perte de la liste, « Voir plus » de l'activité, onglets au clavier (flèches, Début, Fin, focus).
+- *(étape 4)* `friend.service.spec.ts` (3) : routes et méthodes HTTP des amis, dont *(étape 5)* `activity(before)`.
 - *(étape 4)* `friends-panel.spec.ts` (7) : chargement, e-mail invalide non envoyé, invitation croisée acceptée, acceptation triée par nom, refus/annulation sans confirmation, retrait d'un ami avec confirmation, message d'erreur de l'API.
 - *(étape 4)* `visibility.spec.ts` (2) : cycle privée → amis → publique → privée, icônes distinctes.
 
@@ -149,15 +170,19 @@ Points notables :
   - *(étape 4)* onglet Amis : panneau et fil d'activité vides affichés ; e-mail invalide → message sous le champ ; s'inviter soi-même → « Tu ne peux pas t'inviter toi-même » ; adresse inconnue → « Aucun utilisateur avec cette adresse e-mail » ;
   - *(étape 4)* bouton de visibilité : 🔒 → 👥 (`friends`, absente du hub public) → 🌍 (`public`, présente) → 🔒 (`private`, absente), avec le message correspondant ;
   - *(étape 4)* bug trouvé et corrigé : le formulaire d'invitation n'était pas relié à un `FormGroup`, et l'envoi rechargeait la page.
-  - **Non vérifié à la main** : le parcours complet entre deux comptes (invitation acceptée, création partagée visible dans l'activité, arrêt du partage). Il aurait fallu créer un second compte dans la base Atlas partagée ; ces cas sont couverts par les tests unitaires et la logique serveur.
+  - Le parcours complet entre deux comptes n'a pas été fait à la main (il aurait fallu créer un second compte dans la base Atlas partagée) : il est couvert par les tests d'intégration de l'étape 5, sur une base en mémoire.
+  - *(étape 5)* `/hub` : `→` sur l'onglet Public sélectionne Amis et y place le focus (`tabindex` 0/-1 échangés) ; interrupteur pleine page absent du hub, toujours présent sur la page des musiques ; `aria-busy="false"` une fois chargé. « Voir plus » n'apparaît pas avec les quelques créations de démonstration (moins de 24) : son fonctionnement est vérifié par les tests.
 
 ## 5. Environnement et points d'attention
 
 - Angular 22 exige **Node.js ≥ 22.22.3** : Node a été mis à jour en 22.23.5.
 - `backend/.env` a été créé localement (ignoré par Git).
 - ⚠️ `backend/atlas-credentials.env` contient le mot de passe Atlas et **est versionné dans Git** alors qu'il ne devrait pas l'être : il faut changer ce mot de passe dans Atlas et retirer le fichier du dépôt (`git rm --cached`).
-- `npm install` signale des vulnérabilités dans les dépendances existantes (non traitées dans cette étape).
+- `npm audit` (backend) signale des vulnérabilités dans des dépendances **déjà présentes avant ce projet** (`body-parser`, `mongoose`, `multer`, `proxy-addr`, `qs`), pas dans `mongodb-memory-server` ajouté à l'étape 5. Non corrigées ici : `npm audit fix` peut changer des versions et doit être testé à part.
+- `mongodb-memory-server` télécharge une fois un binaire MongoDB (mis en cache) au premier `npm test`.
 
-## 6. Prochaine étape
+## 6. Bilan
 
-Étape 5 : **finitions** — test de bout en bout entre deux comptes (sur une base de test dédiée), pagination du hub et de l'activité, revue d'accessibilité et rapport final.
+Les 5 étapes prévues sont réalisées : performances enregistrables dans 8 pads, mix par superposition, hub public avec recherche et remix, amis avec partage et arrêt du partage, pagination et accessibilité. Backend **42 / 42**, frontend **61 / 61**, build réussi.
+
+Pistes possibles : likes ou commentaires sur le hub, notifications d'invitation, recherche par auteur, mise à jour des dépendances signalées par `npm audit`, et retrait de `atlas-credentials.env` du dépôt.
