@@ -63,6 +63,15 @@ export function registerCreationRoutes(app, auth) {
     }
 
     try {
+      // Un mix ne peut provenir que de créations de l'utilisateur connecté
+      if (value.remixOf.length > 0) {
+        const sources = await Creation.countDocuments({ _id: { $in: value.remixOf }, ownerId: req.auth.sub });
+        if (sources !== value.remixOf.length) {
+          console.warn(`[creations] Mix refusé : création d'origine inconnue pour ${req.auth.sub}`);
+          return res.status(400).json({ message: "Création d'origine du mix inconnue" });
+        }
+      }
+
       await freeSlot(req.auth.sub, value.slot);
       const creation = await Creation.create({ ...value, ownerId: req.auth.sub });
       console.log(

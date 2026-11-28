@@ -165,3 +165,4 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .rec-dot { animation: none; }
 }
+.remix-of { color: #1d755e; font-weight: 600; }

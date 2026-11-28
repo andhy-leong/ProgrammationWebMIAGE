@@ -1,0 +1,113 @@
+import { Component, computed, inject, input, OnDestroy, output } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Creation, MAX_CREATION_DURATION_MS, Performance } from '../../shared/models/creation.model';
+import { PerformancePlayerService } from '../../shared/services/performance-player.service';
+import { mixPerformances } from '../../shared/utils/mix-performances';
+
+/** Identifiant de lecture de l'aperçu (distinct de celui des créations). */
+export const MIX_PREVIEW_ID = 'mix-preview';
+
+/** Mix prêt à être nommé et sauvegardé par le composant parent. */
+export interface MixResult {
+  performance: Performance;
+  remixOf: string[];
+  title: string;
+}
+
+/**
+ * Panneau « Mixer A + B » : superpose deux créations (B peut démarrer plus tard),
+ * permet d'écouter le résultat, puis le transmet au parent pour la sauvegarde.
+ */
+@Component({
+  selector: 'app-creation-mixer',
+  imports: [ReactiveFormsModule],
+  templateUrl: './creation-mixer.html',
+  styleUrl: './creation-mixer.css',
+})
+export class CreationMixerComponent implements OnDestroy {
+  readonly player = inject(PerformancePlayerService);
+
+  readonly creations = input.required<Creation[]>();
+  /** Désactive la sauvegarde (une autre création attend déjà d'être enregistrée). */
+  readonly disabled = input(false);
+  readonly mixReady = output<MixResult>();
+
+  readonly maxOffsetSeconds = MAX_CREATION_DURATION_MS / 1000;
+
+  readonly form = new FormGroup({
+    a: new FormControl<string | null>(null, Validators.required),
+    b: new FormControl<string | null>(null, Validators.required),
+    offsetSeconds: new FormControl(0, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0), Validators.max(this.maxOffsetSeconds)],
+    }),
+  });
+
+  private readonly formValue = toSignal(this.form.valueChanges, {
+    initialValue: this.form.getRawValue(),
+  });
+
+  private readonly sources = computed(() => {
+    const { a, b } = this.formValue();
+    const list = this.creations();
+    return {
+      a: list.find((c) => c.id === a) ?? null,
+      b: list.find((c) => c.id === b) ?? null,
+    };
+  });
+
+  /** Le mix calculé en direct (null tant que A et B ne sont pas choisies ou que le décalage est invalide). */
+  readonly mix = computed<Performance | null>(() => {
+    const { a, b } = this.sources();
+    const offset = Number(this.formValue().offsetSeconds);
+    if (!a || !b || !Number.isFinite(offset) || offset < 0 || offset > this.maxOffsetSeconds) {
+      return null;
+    }
+    return mixPerformances(a, b, offset * 1000);
+  });
+
+  readonly previewing = computed(() => this.player.playingId() === MIX_PREVIEW_ID);
+
+  togglePreview(): void {
+    const mix = this.mix();
+    if (this.previewing()) {
+      this.player.stop();
+    } else if (mix) {
+      this.player.play(MIX_PREVIEW_ID, mix);
+    }
+  }
+
+  save(): void {
+    const mix = this.mix();
+    const { a, b } = this.sources();
+    if (!mix || !a || !b || this.disabled()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    if (this.previewing()) {
+      this.player.stop();
+    }
+    console.debug('[CreationMixer] Mix prêt', {
+      a: a.id,
+      b: b.id,
+      events: mix.events.length,
+    });
+    this.mixReady.emit({
+      performance: mix,
+      remixOf: [a.id, b.id],
+      title: `Mix ${a.title} + ${b.title}`.slice(0, 80),
+    });
+  }
+
+  formatDuration(ms: number): string {
+    const totalSeconds = Math.floor(ms / 1000);
+    return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
+  }
+
+  ngOnDestroy(): void {
+    if (this.previewing()) {
+      this.player.stop();
+    }
+  }
+}

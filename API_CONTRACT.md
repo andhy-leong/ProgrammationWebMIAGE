@@ -56,7 +56,7 @@ Chaque `Track` contient maintenant le champ `isFavorite` (booléen, `false` par 
 
 Erreurs courantes : `400` validation, `401` authentification, `404` ressource, `409` email déjà utilisé.
 
-## Créations Butterchurn (mini-projet, étape 1)
+## Créations Butterchurn (mini-projet, étapes 1 et 2)
 
 Une **création** est une performance enregistrée sur la page des pistes : l'effet Butterchurn de départ, puis la liste horodatée des notes jouées au piano et des changements d'effet. Le navigateur la rejoue en direct ; aucun fichier n'est stocké. Toutes les routes exigent `Authorization: Bearer <token>` et ne donnent accès qu'aux créations de l'utilisateur connecté (une création d'un autre utilisateur répond `404`).
 
@@ -76,6 +76,7 @@ Une **création** est une performance enregistrée sur la page des pistes : l'ef
     { "t": 1500, "type": "preset", "preset": "Geiss - Reaction Diffusion 2" }
   ],
   "thumbnail": "data:image/jpeg;base64,…",
+  "remixOf": [],
   "createdAt": "2026-11-28T10:00:00.000Z",
   "updatedAt": "2026-11-28T10:00:00.000Z"
 }
@@ -85,6 +86,7 @@ Une **création** est une performance enregistrée sur la page des pistes : l'ef
 - `slot` : emplacement (pad) de 0 à 7, ou `null`. Un pad contient au plus une création : en ranger une autre dans le même pad libère l'ancienne (elle reste dans la liste, avec `slot: null`).
 - `visibility` : toujours `"private"` à cette étape (prévu pour le hub : `private`, `friends`, `public`).
 - `thumbnail` : capture JPEG du visualiseur en data URL, ou `null`.
+- `remixOf` : pour un **mix** (superposition de deux créations, calculée dans le navigateur), identifiants des créations d'origine ; `[]` pour une création enregistrée au piano. Supprimer une création d'origine ne supprime pas le mix.
 
 ### `GET /creations` - lister mes créations
 
@@ -96,15 +98,16 @@ Une **création** est une performance enregistrée sur la page des pistes : l'ef
 ### `POST /creations` - enregistrer une création
 
 - **Authentification** : JWT obligatoire. Le propriétaire est toujours l'utilisateur du token (un `ownerId` envoyé est ignoré).
-- **Corps JSON** : `{ "title", "durationMs", "initialPreset", "events", "thumbnail"?, "slot"? }`.
+- **Corps JSON** : `{ "title", "durationMs", "initialPreset", "events", "thumbnail"?, "slot"?, "remixOf"? }`.
   - `title` : obligatoire, 80 caractères maximum (espaces de début et de fin supprimés).
   - `durationMs` : nombre, 0 < durée ≤ 600000 (10 minutes).
   - `initialPreset` : nom d'effet Butterchurn, obligatoire (200 caractères maximum).
   - `events` : liste de 5000 événements maximum ; `note` exige `note`, `frequency` (20 à 20000 Hz) et `durationMs` ; `preset` exige `preset`. Les événements sont stockés triés par `t`.
   - `thumbnail` : `null` ou data URL `data:image/jpeg;base64,…` de 80 000 caractères maximum.
   - `slot` : `null` (par défaut) ou entier de 0 à 7.
+  - `remixOf` : `[]` (par défaut) ou liste d'au plus 2 identifiants de créations **de l'utilisateur connecté** (doublons supprimés).
 - **Réponse** : `201 Creation`.
-- **Erreurs** : `400` si un champ est invalide (message explicite), `401` si le token est absent ou invalide, `413` si le corps dépasse 1 Mo.
+- **Erreurs** : `400` si un champ est invalide (message explicite) ou si une création de `remixOf` est inconnue ou appartient à un autre utilisateur, `401` si le token est absent ou invalide, `413` si le corps dépasse 1 Mo.
 
 ### `GET /creations/:id` - lire une création
 

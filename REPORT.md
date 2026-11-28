@@ -19,7 +19,8 @@ Application orientée musique : à partir du prototype *Guitar Practice Cloud* (
 ### Choix d'interface
 
 - Sur la page *Backing tracks* : une carte « Visualiseur & piano » regroupant le visualiseur (avec la liste des effets, un bouton « effet au hasard » et l'interrupteur pleine page), le piano, puis la barre d'enregistrement et la grille des 8 pads (avec miniature).
-- Plus tard : une page `/hub` chargée à la demande (onglets Récents / Recherche / Amis) et un panneau « Mixer A + B ».
+- Sous les pads : un panneau repliable « 🎚 Mixer deux créations » (A + B, décalage de B en secondes, écoute, « Garder ce mix »).
+- Plus tard : une page `/hub` chargée à la demande (onglets Récents / Recherche / Amis).
 
 ### Choix techniques (validés avec l'utilisateur)
 
@@ -32,7 +33,7 @@ Application orientée musique : à partir du prototype *Guitar Practice Cloud* (
 ### Découpage en étapes
 
 1. **Visualiseur + piano + enregistrement + 8 pads + sauvegarde privée** — *réalisée*.
-2. Mix de deux créations (superposition) et remix.
+2. **Mix de deux créations (superposition) et remix** — *réalisée*.
 3. Hub public : visibilité, créations récentes, recherche.
 4. Amis : invitations, partage, arrêt du partage, activité des amis.
 5. Finitions, tests de bout en bout, rapport final.
@@ -52,7 +53,9 @@ Application orientée musique : à partir du prototype *Guitar Practice Cloud* (
 | `shared/types/butterchurn.d.ts` | Types minimaux pour les bibliothèques Butterchurn (non typées). |
 | `components/butterchurn-visualizer/` | Canvas WebGL, liste d'effets, interrupteur pleine page, touche Échap. |
 | `components/piano/` | 17 touches (Do4 → Mi5), souris/tactile/clavier (`Q S D F G H J K L M` + `Z E T Y U O P`), chaque touche joue une note, change d'effet et déclenche la pleine page. |
-| `components/creation-pads/` | Bouton ⏺/⏹ avec chronomètre, formulaire de sauvegarde (Reactive Forms), 8 pads, bibliothèque des créations sans pad. |
+| `components/creation-pads/` | Bouton ⏺/⏹ avec chronomètre, formulaire de sauvegarde (Reactive Forms), 8 pads, bibliothèque des créations sans pad. Les mix sont marqués 🔀. |
+| `shared/utils/mix-performances.ts` | *(étape 2)* Fonction pure `mixPerformances(a, b, décalage)` : superposition des deux timelines. |
+| `components/creation-mixer/` | *(étape 2)* Panneau « Mixer A + B » : choix des créations et du décalage (Reactive Forms), mix recalculé en direct (`computed`), écoute de l'aperçu, envoi du mix au formulaire de sauvegarde. |
 
 Bonnes pratiques suivies (`best-practices.md`, `AGENTS.md`) : composants standalone, `inject()`, Signals et `computed()`, `@if`/`@for`, Reactive Forms, services `providedIn: 'root'` dans `src/app/shared`, un composant par dossier avec ses fichiers TS/HTML/CSS, `subscribe({ next, error })` avec logs aux frontières HTTP, accessibilité (libellés ARIA, `role="switch"`, focus visible, `prefers-reduced-motion`).
 
@@ -63,6 +66,13 @@ Points notables :
 - **Superposition dès l'étape 1** : rejouer un pad pendant un enregistrement enregistre aussi ce qui est rejoué.
 - **Interop CommonJS** : Butterchurn est un bundle UMD ; selon l'outil, son API arrive dans `default` ou `default.default`. Le service gère les deux cas (bug trouvé lors du test dans le navigateur).
 
+### Étape 2 : mix par superposition
+
+- **Règles du mix** (`mixPerformances`) : B démarre `décalage` ms après A ; l'effet de départ est celui de A et celui de B devient un changement d'effet au moment où B commence ; la durée est celle de la plus longue des deux ; les événements sont fusionnés par ordre chronologique (à instant égal, A passe avant B). Le résultat est coupé aux limites de l'API (10 min, 5000 événements). A et B ne sont jamais modifiées.
+- **Calcul côté navigateur** : le mix est une création comme les autres (même format, même lecteur, même rangement en pad). Le backend ne fait que le valider et le stocker, avec un lien `remixOf` vers les deux créations d'origine.
+- **Sauvegarde** : « Garder ce mix » réutilise le formulaire de l'étape 1 (titre proposé « Mix A + B », pad, miniature capturée à ce moment).
+- On peut mixer un mix : les superpositions se cumulent.
+
 ### Backend (Express + Mongoose)
 
 - Modèle `models/Creation.js` (propriétaire, titre, visibilité, pad, durée, effet de départ, événements, miniature).
@@ -70,23 +80,26 @@ Points notables :
 - Routes dans `routes/creations.js` (flux route → `auth` → validation → handler → Mongoose → MongoDB), branchées dans `app.js` :
   `GET/POST /api/creations`, `GET/PUT/DELETE /api/creations/:id`, `PUT /api/creations/:id/slot`.
   Un pad ne contient qu'une création : en ranger une autre libère l'ancienne.
+- *(étape 2)* Champ `remixOf` (au plus 2 identifiants de `Creation`) : la validation refuse tout ce qui n'est pas un ObjectId (dont les opérateurs MongoDB) et retire les doublons ; `POST` vérifie que les créations d'origine appartiennent à l'utilisateur connecté (sinon `400`).
 - Limite du corps JSON relevée à 1 Mo.
 - **`API_CONTRACT.md`** mis à jour (méthode, URL, authentification, paramètres, corps, réponses, erreurs).
 
 ## 4. Tests
 
-### Backend — `npm test` (dans `backend/`) : **20 / 20**
+### Backend — `npm test` (dans `backend/`) : **22 / 22**
 
-7 tests existants + 13 nouveaux (`test/creations.test.js`) : validation (nettoyage, tri, champs ignorés, titre/durée/effet obligatoires, événements invalides, limite d'événements, miniature, pads), schéma Mongoose (valeurs par défaut, relation `User`, énumérations), HTTP sans base (401 sur les 6 routes, 400 sur corps invalide, 404 sur identifiant invalide, 400 sur pad/titre invalides).
+7 tests existants + 15 nouveaux (`test/creations.test.js`, dont 2 pour l'étape 2 : validation de `remixOf` et schéma) : validation (nettoyage, tri, champs ignorés, titre/durée/effet obligatoires, événements invalides, limite d'événements, miniature, pads), schéma Mongoose (valeurs par défaut, relation `User`, énumérations), HTTP sans base (401 sur les 6 routes, 400 sur corps invalide, 404 sur identifiant invalide, 400 sur pad/titre invalides).
 
-### Frontend — `npm test` (dans `frontend-starter/`) : **23 / 23**
+### Frontend — `npm test` (dans `frontend-starter/`) : **34 / 34**
 
-4 tests existants + 19 nouveaux :
+4 tests existants + 30 nouveaux :
 
 - `recorder.service.spec.ts` (6) : rien n'est enregistré avant `start()`, horodatage et durée des notes, fermeture des notes encore enfoncées, tri chronologique, limite de 10 min, durée minimale de 1 ms.
 - `performance-player.service.spec.ts` (4) : effet de départ, événements rejoués à leur instant, `stop()`, une nouvelle lecture remplace la précédente.
 - `creation.service.spec.ts` (4) : routes, méthodes et corps HTTP.
 - `immersive-mode.service.spec.ts` (5) : activé par défaut, retour après inactivité, délai relancé à chaque touche, Échap, interrupteur OFF mémorisé.
+- *(étape 2)* `mix-performances.spec.ts` (6) : ordre chronologique, décalage de B et ajout de son effet de départ, priorité de A à instant égal, A et B non modifiées, décalage négatif ramené à 0, limites de l'API.
+- *(étape 2)* `creation-mixer.spec.ts` (5) : pas de mix sans A et B, calcul avec décalage, décalage négatif refusé, écoute/arrêt de l'aperçu, envoi du mix avec `remixOf` et titre.
 
 ### Build et vérification manuelle
 
@@ -98,6 +111,9 @@ Points notables :
   - relecture du pad (effets enchaînés, retour à l'état normal à la fin) ;
   - rechargement de la page : création et miniature toujours présentes ;
   - pleine page : une touche → le shader couvre toute la fenêtre (rendu redimensionné), retour après 3 s, Échap, interrupteur OFF respecté et mémorisé.
+  - *(étape 2)* mix de deux créations avec B décalé d'1 s → 15 événements ; l'écoute enchaîne les effets des deux ; « Garder ce mix » → titre « Mix … + … », miniature, `POST` → **201** avec `remixOf` de 2 identifiants, pad 3 marqué 🔀 ;
+  - `POST` avec une création d'origine inconnue → **400** « Création d'origine du mix inconnue » ;
+  - affichage mobile : le panneau ne déborde pas.
 
 ## 5. Environnement et points d'attention
 
@@ -108,4 +124,4 @@ Points notables :
 
 ## 6. Prochaine étape
 
-Étape 2 : **mixer deux créations par superposition** — fonction pure de fusion de timelines (testée), panneau « Mixer A + B » avec aperçu en direct, sauvegarde du mix avec un lien `remixOf` vers les créations d'origine.
+Étape 3 : **hub public** — choix de la visibilité (privée / amis / publique), page `/hub` avec les créations récentes et la recherche, possibilité de rejouer et de remixer une création publique.

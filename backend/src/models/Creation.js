@@ -8,7 +8,9 @@ export const MAX_DURATION_MS = 10 * 60 * 1000;
 export const MAX_EVENTS = 5000;
 /** Taille maximale de la miniature (data URL JPEG) en caractères. */
 export const MAX_THUMBNAIL_LENGTH = 80_000;
-export const VISIBILITIES = ["private", "friends", "public"];
+/** Un mix superpose deux créations. */
+export const MAX_REMIX_SOURCES = 2;
+export const VISIBILITIES =["private", "friends", "public"];
 
 /*
  * Un événement de la performance :
@@ -56,6 +58,15 @@ const schema = new mongoose.Schema(
       },
     },
     thumbnail: { type: String, maxlength: MAX_THUMBNAIL_LENGTH },
+    // Pour un mix : les créations d'origine (vide pour une création enregistrée au piano)
+    remixOf: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Creation" }],
+      default: [],
+      validate: {
+        validator: (ids) => ids.length <= MAX_REMIX_SOURCES,
+        message: `Un mix provient d'au plus ${MAX_REMIX_SOURCES} créations`,
+      },
+    },
   },
   { timestamps: true },
 );
@@ -75,6 +86,7 @@ schema.methods.toPublic = function () {
     initialPreset: this.initialPreset,
     events: this.events.map((event) => event.toObject()),
     thumbnail: this.thumbnail ?? null,
+    remixOf: (this.remixOf ?? []).map(String),
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };

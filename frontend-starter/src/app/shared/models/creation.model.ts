@@ -1,5 +1,8 @@
 /** Nombre d'emplacements (pads) pour ranger ses créations. */
 export const SLOT_COUNT = 8;
+/** Limites imposées par l'API (voir API_CONTRACT.md). */
+export const MAX_CREATION_DURATION_MS = 10 * 60 * 1000;
+export const MAX_CREATION_EVENTS = 5000;
 
 /** Une note du piano jouée à l'instant `t` (ms depuis le début) pendant `durationMs`. */
 export interface NoteEvent {
@@ -36,6 +39,8 @@ export interface Creation extends Performance {
   visibility: CreationVisibility;
   slot: number | null;
   thumbnail: string | null;
+  /** Identifiants des créations d'origine si c'est un mix (vide sinon). */
+  remixOf: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -45,4 +50,6 @@ export interface NewCreation extends Performance {
   title: string;
   thumbnail: string | null;
   slot: number | null;
+  /** Pour un mix : les deux créations d'origine. */
+  remixOf?: string[];
 }

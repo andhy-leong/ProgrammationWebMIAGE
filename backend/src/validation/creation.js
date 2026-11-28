@@ -1,6 +1,8 @@
+import mongoose from "mongoose";
 import {
   MAX_DURATION_MS,
   MAX_EVENTS,
+  MAX_REMIX_SOURCES,
   MAX_THUMBNAIL_LENGTH,
   SLOT_COUNT,
 } from "../models/Creation.js";
@@ -109,7 +111,25 @@ export function validateCreationInput(body) {
     return { error: `Emplacement invalide (0 à ${SLOT_COUNT - 1} ou null)` };
   }
 
+  const remixOf = body.remixOf ?? [];
+  if (
+    !Array.isArray(remixOf) ||
+    remixOf.length > MAX_REMIX_SOURCES ||
+    !remixOf.every((id) => typeof id === "string" && mongoose.isValidObjectId(id))
+  ) {
+    return { error: `remixOf doit être une liste d'au plus ${MAX_REMIX_SOURCES} identifiants de créations` };
+  }
+
   return {
-    value: { title, durationMs, initialPreset: body.initialPreset, events, thumbnail, slot },
+    value: {
+      title,
+      durationMs,
+      initialPreset: body.initialPreset,
+      events,
+      thumbnail,
+      slot,
+      // Mixer une création avec elle-même ne garde qu'une seule source
+      remixOf: [...new Set(remixOf)],
+    },
   };
 }

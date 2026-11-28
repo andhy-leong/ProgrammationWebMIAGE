@@ -104,6 +104,19 @@ test("validation : emplacements 0 à 7 ou null", () => {
   assert.match(validateCreationInput(validBody({ slot: 9 })).error, /Emplacement/);
 });
 
+test("validation : remixOf (mix de deux créations)", () => {
+  const [idA, idB] = [new mongoose.Types.ObjectId().toString(), new mongoose.Types.ObjectId().toString()];
+  // Absent : liste vide
+  assert.deepEqual(validateCreationInput(validBody()).value.remixOf, []);
+  assert.deepEqual(validateCreationInput(validBody({ remixOf: [idA, idB] })).value.remixOf, [idA, idB]);
+  // Doublons supprimés
+  assert.deepEqual(validateCreationInput(validBody({ remixOf: [idA, idA] })).value.remixOf, [idA]);
+  // Refusés : pas une liste, trop d'identifiants, identifiant invalide ou opérateur MongoDB
+  for (const remixOf of ["abc", [idA, idB, idA], ["pas-un-id"], [{ $ne: null }]]) {
+    assert.match(validateCreationInput(validBody({ remixOf })).error, /remixOf/);
+  }
+});
+
 // ---------- Schéma Mongoose ----------
 
 test("schéma : valeurs par défaut et relation avec User", () => {
@@ -121,8 +134,16 @@ test("schéma : valeurs par défaut et relation avec User", () => {
 
   const publicShape = creation.toPublic();
   assert.deepEqual(Object.keys(publicShape).sort(), [
-    "createdAt", "durationMs", "events", "id", "initialPreset", "ownerId", "slot", "thumbnail", "title", "updatedAt", "visibility",
+    "createdAt", "durationMs", "events", "id", "initialPreset", "ownerId", "remixOf", "slot", "thumbnail", "title", "updatedAt", "visibility",
   ]);
+  assert.deepEqual(publicShape.remixOf, []);
+});
+
+test("schéma : remixOf référence des créations, 2 au maximum", () => {
+  assert.equal(Creation.schema.path("remixOf").options.type[0].ref, "Creation");
+  const ids = [1, 2, 3].map(() => new mongoose.Types.ObjectId());
+  const creation = new Creation({ ownerId: ids[0], title: "Mix", durationMs: 1000, initialPreset: "X", remixOf: ids });
+  assert.ok(creation.validateSync().errors.remixOf);
 });
 
 test("schéma : visibilité et emplacement hors limites refusés", () => {

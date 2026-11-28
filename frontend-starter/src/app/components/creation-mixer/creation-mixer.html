@@ -1,0 +1,48 @@
+<details class="mixer">
+  <summary>🎚 Mixer deux créations</summary>
+
+  @if (creations().length === 0) {
+    <p class="mixer-hint">Enregistre au moins une création pour pouvoir la mixer.</p>
+  } @else {
+    <form class="mixer-form" [formGroup]="form" (ngSubmit)="save()">
+      <label>
+        <span>Création A (effet de départ)</span>
+        <select formControlName="a">
+          <option [ngValue]="null">Choisir…</option>
+          @for (creation of creations(); track creation.id) {
+            <option [ngValue]="creation.id">{{ creation.title }} ({{ formatDuration(creation.durationMs) }})</option>
+          }
+        </select>
+      </label>
+
+      <span class="mixer-plus" aria-hidden="true">+</span>
+
+      <label>
+        <span>Création B</span>
+        <select formControlName="b">
+          <option [ngValue]="null">Choisir…</option>
+          @for (creation of creations(); track creation.id) {
+            <option [ngValue]="creation.id">{{ creation.title }} ({{ formatDuration(creation.durationMs) }})</option>
+          }
+        </select>
+      </label>
+
+      <label class="mixer-offset">
+        <span>B démarre après (s)</span>
+        <input type="number" formControlName="offsetSeconds" min="0" [max]="maxOffsetSeconds" step="0.5" />
+      </label>
+
+      <div class="mixer-actions">
+        @if (mix(); as current) {
+          <small aria-live="polite">Mix : {{ formatDuration(current.durationMs) }} · {{ current.events.length }} événement(s)</small>
+        } @else if (form.touched) {
+          <small class="field-error" role="alert">Choisis A et B, avec un décalage entre 0 et {{ maxOffsetSeconds }} s.</small>
+        }
+        <button type="button" class="btn-secondary" (click)="togglePreview()" [disabled]="!mix() && !previewing()">
+          {{ previewing() ? '⏹ Arrêter l’écoute' : '▶ Écouter le mix' }}
+        </button>
+        <button type="submit" [disabled]="!mix() || disabled()">🔀 Garder ce mix</button>
+      </div>
+    </form>
+  }
+</details>

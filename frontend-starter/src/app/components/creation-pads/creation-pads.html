@@ -37,6 +37,9 @@
           }
         </select>
       </label>
+      @if (current.remixOf.length > 0) {
+        <small class="remix-of">🔀 Mix de {{ sourceTitle(current.remixOf[0]) }}{{ current.remixOf[1] ? ' + ' + sourceTitle(current.remixOf[1]) : '' }}</small>
+      }
       <small>{{ formatDuration(current.performance.durationMs) }} · {{ current.performance.events.length }} événement(s)</small>
       <div class="save-actions">
         <button type="submit" [disabled]="saving()">{{ saving() ? '⏳ Enregistrement…' : '💾 Sauvegarder' }}</button>
@@ -66,7 +69,9 @@
           <span class="pad-icon" aria-hidden="true">{{ player.playingId() === creation.id ? '⏹' : '▶' }}</span>
         </button>
         <div class="pad-footer">
-          <span class="pad-title" [title]="creation.title">{{ pad.slot + 1 }}. {{ creation.title }}</span>
+          <span class="pad-title" [title]="creation.title">
+            {{ pad.slot + 1 }}. @if (creation.remixOf.length > 0) {<span aria-label="Mix">🔀 </span>}{{ creation.title }}
+          </span>
           <span class="pad-actions">
             <button type="button" class="btn-icon" (click)="removeFromPad(creation)" [disabled]="busyId() === creation.id"
               [attr.aria-label]="'Retirer ' + creation.title + ' du pad'" title="Retirer du pad">⏏</button>
@@ -90,7 +95,7 @@
     <summary>Autres créations ({{ library().length }})</summary>
     @for (creation of library(); track creation.id) {
       <div class="library-item">
-        <span class="library-title">{{ creation.title }} <small>{{ formatDuration(creation.durationMs) }}</small></span>
+        <span class="library-title">@if (creation.remixOf.length > 0) {<span aria-label="Mix">🔀 </span>}{{ creation.title }} <small>{{ formatDuration(creation.durationMs) }}</small></span>
         <span class="library-actions">
           <button type="button" class="btn-icon" (click)="togglePlay(creation)"
             [attr.aria-label]="(player.playingId() === creation.id ? 'Arrêter ' : 'Rejouer ') + creation.title">
@@ -110,3 +115,6 @@
     }
   </details>
 }
+
+<!-- Mix de deux créations par superposition -->
+<app-creation-mixer [creations]="creations()" [disabled]="!!pending() || recorder.recording()" (mixReady)="keepMix($event)" />

@@ -1,8 +1,8 @@
 import { Injectable, signal } from '@angular/core';
-import { CreationEvent, Performance } from '../models/creation.model';
+import { CreationEvent, MAX_CREATION_DURATION_MS, Performance } from '../models/creation.model';
 
 /** Durée maximale d'un enregistrement (identique à la limite de l'API) : 10 minutes. */
-export const MAX_RECORDING_MS = 10 * 60 * 1000;
+export const MAX_RECORDING_MS = MAX_CREATION_DURATION_MS;
 
 interface OpenNote {
   t: number;

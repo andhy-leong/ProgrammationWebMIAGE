@@ -19,6 +19,7 @@ describe('CreationService', () => {
     initialPreset: 'Départ',
     events: [],
     thumbnail: null,
+    remixOf: [],
     createdAt: '2026-11-28T10:00:00.000Z',
     updatedAt: '2026-11-28T10:00:00.000Z',
   };

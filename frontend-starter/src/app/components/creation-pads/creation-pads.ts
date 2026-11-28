@@ -7,6 +7,7 @@ import { CreationService } from '../../shared/services/creation.service';
 import { PerformancePlayerService } from '../../shared/services/performance-player.service';
 import { MAX_RECORDING_MS, RecorderService } from '../../shared/services/recorder.service';
 import { VisualizerService } from '../../shared/services/visualizer.service';
+import { CreationMixerComponent, MixResult } from '../creation-mixer/creation-mixer';
 
 /** Fréquence de rafraîchissement du chronomètre d'enregistrement. */
 const TIMER_INTERVAL_MS = 250;
@@ -20,6 +21,8 @@ interface Pad {
 interface PendingCreation {
   performance: Performance;
   thumbnail: string | null;
+  /** Rempli pour un mix : les deux créations d'origine. */
+  remixOf: string[];
 }
 
 /**
@@ -28,7 +31,7 @@ interface PendingCreation {
  */
 @Component({
   selector: 'app-creation-pads',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, CreationMixerComponent],
   templateUrl: './creation-pads.html',
   styleUrl: './creation-pads.css',
 })
@@ -61,7 +64,10 @@ export class CreationPadsComponent implements OnDestroy {
   readonly library = computed(() => this.creations().filter((c) => c.slot === null));
 
   readonly saveForm = new FormGroup({
-    title: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(80)] }),
+    title: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(80)],
+    }),
     slot: new FormControl<number | null>(null),
   });
 
@@ -109,13 +115,24 @@ export class CreationPadsComponent implements OnDestroy {
       return;
     }
     const thumbnail = await this.visualizer.captureThumbnail();
-    this.pending.set({ performance, thumbnail });
+    this.openSaveForm(
+      { performance, thumbnail, remixOf: [] },
+      `Création du ${new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`,
+    );
+  }
 
-    const freePad = this.pads().find((pad) => !pad.creation);
-    this.saveForm.reset({
-      title: `Création du ${new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`,
-      slot: freePad?.slot ?? null,
-    });
+  /** Le panneau de mix a produit une superposition : on propose de la sauvegarder comme une création. */
+  async keepMix(mix: MixResult): Promise<void> {
+    if (this.pending() || this.recorder.recording()) {
+      return;
+    }
+    const thumbnail = await this.visualizer.captureThumbnail();
+    this.openSaveForm({ performance: mix.performance, thumbnail, remixOf: mix.remixOf }, mix.title);
+  }
+
+  /** Titre d'une création d'origine d'un mix (ou un libellé neutre si elle a été supprimée). */
+  sourceTitle(id: string): string {
+    return this.creations().find((c) => c.id === id)?.title ?? 'création supprimée';
   }
 
   save(): void {
@@ -127,23 +144,35 @@ export class CreationPadsComponent implements OnDestroy {
     const { title, slot } = this.saveForm.getRawValue();
     this.saving.set(true);
 
-    this.api.create({ ...pending.performance, title: title.trim(), thumbnail: pending.thumbnail, slot }).subscribe({
-      next: (created) => {
-        console.debug('[CreationPads] Création enregistrée', created.id);
-        this.creations.update((list) => [
-          created,
-          ...list.map((c) => (slot !== null && c.slot === slot ? { ...c, slot: null } : c)),
-        ]);
-        this.pending.set(null);
-        this.saving.set(false);
-        this.snackBar.open(`« ${created.title} » enregistrée.`, 'Fermer', { duration: 3000 });
-      },
-      error: (error: HttpErrorResponse) => {
-        console.error('[CreationPads] Enregistrement impossible', error);
-        this.saving.set(false);
-        this.snackBar.open(error.error?.message ?? "Impossible d'enregistrer la création.", 'Fermer', { duration: 4000 });
-      },
-    });
+    this.api
+      .create({
+        ...pending.performance,
+        title: title.trim(),
+        thumbnail: pending.thumbnail,
+        slot,
+        remixOf: pending.remixOf,
+      })
+      .subscribe({
+        next: (created) => {
+          console.debug('[CreationPads] Création enregistrée', created.id);
+          this.creations.update((list) => [
+            created,
+            ...list.map((c) => (slot !== null && c.slot === slot ? { ...c, slot: null } : c)),
+          ]);
+          this.pending.set(null);
+          this.saving.set(false);
+          this.snackBar.open(`« ${created.title} » enregistrée.`, 'Fermer', {
+            duration: 3000,
+          });
+        },
+        error: (error: HttpErrorResponse) => {
+          console.error('[CreationPads] Enregistrement impossible', error);
+          this.saving.set(false);
+          this.snackBar.open(error.error?.message ?? "Impossible d'enregistrer la création.", 'Fermer', {
+            duration: 4000,
+          });
+        },
+      });
   }
 
   discard(): void {
@@ -184,7 +213,9 @@ export class CreationPadsComponent implements OnDestroy {
       error: (error: HttpErrorResponse) => {
         console.error('[CreationPads] Suppression impossible', error);
         this.busyId.set(null);
-        this.snackBar.open(error.error?.message ?? 'Impossible de supprimer la création.', 'Fermer', { duration: 4000 });
+        this.snackBar.open(error.error?.message ?? 'Impossible de supprimer la création.', 'Fermer', {
+          duration: 4000,
+        });
       },
     });
   }
@@ -200,6 +231,15 @@ export class CreationPadsComponent implements OnDestroy {
     clearInterval(this.timerId);
     this.recorder.stop();
     this.player.stop();
+  }
+
+  private openSaveForm(pending: PendingCreation, title: string): void {
+    this.pending.set(pending);
+    const freePad = this.pads().find((pad) => !pad.creation);
+    this.saveForm.reset({
+      title: title.slice(0, 80),
+      slot: freePad?.slot ?? null,
+    });
   }
 
   private updateSlot(creation: Creation, slot: number | null): void {
