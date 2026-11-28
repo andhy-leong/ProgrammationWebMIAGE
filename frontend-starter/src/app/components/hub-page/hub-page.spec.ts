@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Creation, HubCreation } from '../../shared/models/creation.model';
 import { AuthService } from '../../shared/services/auth.service';
 import { CreationService } from '../../shared/services/creation.service';
+import { FriendService } from '../../shared/services/friend.service';
 import { PerformancePlayerService } from '../../shared/services/performance-player.service';
 import { VisualizerService } from '../../shared/services/visualizer.service';
 import { HubPageComponent, SEARCH_DEBOUNCE_MS } from './hub-page';
@@ -41,6 +42,8 @@ describe('HubPageComponent', () => {
     create: vi.fn(),
   };
   const snackBar = { open: vi.fn() };
+  let activityResponse: Subject<HubCreation[]>;
+  const friendsApi = { activity: vi.fn(() => (activityResponse = new Subject<HubCreation[]>())) };
 
   const setup = () => {
     TestBed.configureTestingModule({
@@ -50,6 +53,7 @@ describe('HubPageComponent', () => {
         { provide: VisualizerService, useValue: { captureThumbnail: vi.fn().mockResolvedValue(null) } },
         { provide: PerformancePlayerService, useValue: { playingId: signal(null), play: vi.fn(), stop: vi.fn() } },
         { provide: MatSnackBar, useValue: snackBar },
+        { provide: FriendService, useValue: friendsApi },
       ],
     });
     // Le visualiseur (WebGL) et le panneau de mix sont remplacés par des balises vides
@@ -128,5 +132,29 @@ describe('HubPageComponent', () => {
     createResponse.next({ ...mine, id: 'new', title: 'Mix Lune + Ma perf', slot: null });
     expect(hub.remixTarget()).toBeNull();
     expect(snackBar.open).toHaveBeenCalled();
+  });
+
+  it('onglet Amis : charge l’activité une seule fois et l’affiche à la place du public', () => {
+    const hub = setup();
+    hubCalls[0].response.next([hubCreation('c1', 'Publique')]);
+    expect(friendsApi.activity).not.toHaveBeenCalled();
+
+    hub.selectTab('friends');
+    expect(hub.activity()).toBeNull(); // en cours de chargement
+    activityResponse.next([{ ...hubCreation('c2', 'Entre amis'), visibility: 'friends' }]);
+    expect(hub.displayed().map((c) => c.title)).toEqual(['Entre amis']);
+
+    hub.selectTab('recent');
+    expect(hub.displayed().map((c) => c.title)).toEqual(['Publique']);
+    hub.selectTab('friends');
+    expect(friendsApi.activity).toHaveBeenCalledTimes(1);
+  });
+
+  it('onglet Amis : une erreur laisse une liste vide et un message', () => {
+    const hub = setup();
+    hub.selectTab('friends');
+    activityResponse.error({ error: { message: 'Erreur serveur' } });
+    expect(hub.activity()).toEqual([]);
+    expect(hub.activityError()).toBe('Erreur serveur');
   });
 });

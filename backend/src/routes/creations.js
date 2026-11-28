@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { Creation } from "../models/Creation.js";
+import { sharedWith } from "../models/Friendship.js";
 import { isValidSlot, isValidVisibility, validateCreationInput } from "../validation/creation.js";
 
 /** Nombre maximal de créations renvoyées par GET /api/creations. */
@@ -63,11 +64,12 @@ export function registerCreationRoutes(app, auth) {
     }
 
     try {
-      // Un mix ne peut provenir que de créations de l'utilisateur connecté ou publiées dans le hub
+      // Un mix ne peut provenir que de mes créations, de créations publiques
+      // ou de créations que mes amis partagent avec moi
       if (value.remixOf.length > 0) {
         const sources = await Creation.countDocuments({
           _id: { $in: value.remixOf },
-          $or: [{ ownerId: req.auth.sub }, { visibility: "public" }],
+          $or: [{ ownerId: req.auth.sub }, ...(await sharedWith(req.auth.sub)).$or],
         });
         if (sources !== value.remixOf.length) {
           console.warn(`[creations] Mix refusé : création d'origine inconnue pour ${req.auth.sub}`);

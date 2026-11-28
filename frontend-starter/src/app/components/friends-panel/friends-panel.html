@@ -1,0 +1,60 @@
+<form class="invite" [formGroup]="inviteForm" (ngSubmit)="invite()">
+  <label>
+    <span>Inviter un ami (son adresse e-mail)</span>
+    <input type="email" formControlName="email" placeholder="ami@example.com" autocomplete="off" maxlength="254" />
+  </label>
+  <button type="submit" [disabled]="inviting()">{{ inviting() ? '⏳ Envoi…' : '✉ Inviter' }}</button>
+  @if (email.touched && email.invalid) {
+    <small class="field-error" role="alert">Saisis une adresse e-mail valide.</small>
+  }
+</form>
+
+@if (error(); as message) {
+  <p class="alert-error" role="alert">{{ message }} <button type="button" class="btn-link" (click)="load()">Réessayer</button></p>
+}
+
+@if (list().incoming.length > 0) {
+  <h3>📨 Invitations reçues ({{ list().incoming.length }})</h3>
+  <ul class="people">
+    @for (friend of list().incoming; track friend.id) {
+      <li>
+        <span><strong>{{ friend.user.name }}</strong> veut être ton ami</span>
+        <span class="actions">
+          <button type="button" (click)="accept(friend)" [disabled]="busyId() === friend.id">Accepter</button>
+          <button type="button" class="btn-secondary" (click)="remove(friend)" [disabled]="busyId() === friend.id"
+            [attr.aria-label]="'Refuser l’invitation de ' + friend.user.name">Refuser</button>
+        </span>
+      </li>
+    }
+  </ul>
+}
+
+<h3>👥 Mes amis ({{ list().friends.length }})</h3>
+@if (list().friends.length === 0) {
+  <p class="hint">
+    @if (loading()) { ⏳ Chargement… } @else { Pas encore d'ami : invite quelqu'un avec son adresse e-mail. }
+  </p>
+} @else {
+  <ul class="people">
+    @for (friend of list().friends; track friend.id) {
+      <li>
+        <strong>{{ friend.user.name }}</strong>
+        <button type="button" class="btn-secondary" (click)="remove(friend)" [disabled]="busyId() === friend.id"
+          [attr.aria-label]="'Retirer ' + friend.user.name + ' de mes amis'">Retirer</button>
+      </li>
+    }
+  </ul>
+}
+
+@if (list().outgoing.length > 0) {
+  <h3>⏳ Invitations envoyées ({{ list().outgoing.length }})</h3>
+  <ul class="people">
+    @for (friend of list().outgoing; track friend.id) {
+      <li>
+        <span>{{ friend.user.name }} <small>(en attente)</small></span>
+        <button type="button" class="btn-secondary" (click)="remove(friend)" [disabled]="busyId() === friend.id"
+          [attr.aria-label]="'Annuler l’invitation envoyée à ' + friend.user.name">Annuler</button>
+      </li>
+    }
+  </ul>
+}

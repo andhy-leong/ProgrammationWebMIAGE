@@ -20,8 +20,10 @@ Application orientée musique : à partir du prototype *Guitar Practice Cloud* (
 
 - Sur la page *Backing tracks* : une carte « Visualiseur & piano » regroupant le visualiseur (avec la liste des effets, un bouton « effet au hasard » et l'interrupteur pleine page), le piano, puis la barre d'enregistrement et la grille des 8 pads (avec miniature).
 - Sous les pads : un panneau repliable « 🎚 Mixer deux créations » (A + B, décalage de B en secondes, écoute, « Garder ce mix »).
-- Sur chaque pad et dans la bibliothèque : un bouton 🔒/🌍 pour publier une création dans le hub ou la rendre privée.
-- Une page **`/hub`** (lien « Hub » dans le menu, chargée à la demande) : visualiseur, champ de recherche, grille « Récemment ajoutées » (miniature, titre, auteur, durée, date), bouton ▶ pour écouter et 🔀 Remixer.
+- Sur chaque pad et dans la bibliothèque : un bouton de visibilité qui fait le tour 🔒 privée → 👥 amis → 🌍 publique → 🔒 (repasser en privée arrête le partage).
+- Une page **`/hub`** (lien « Hub » dans le menu, chargée à la demande) : visualiseur, puis deux onglets.
+  - **🌍 Public** : champ de recherche, grille « Récemment ajoutées » (miniature, titre, auteur, durée, date), bouton ▶ pour écouter et 🔀 Remixer.
+  - **👥 Amis** : invitation par e-mail, invitations reçues (Accepter / Refuser), mes amis (Retirer), invitations envoyées (Annuler), puis « Activité de mes amis » avec les mêmes cartes.
 
 ### Choix techniques (validés avec l'utilisateur)
 
@@ -36,7 +38,7 @@ Application orientée musique : à partir du prototype *Guitar Practice Cloud* (
 1. **Visualiseur + piano + enregistrement + 8 pads + sauvegarde privée** — *réalisée*.
 2. **Mix de deux créations (superposition) et remix** — *réalisée*.
 3. **Hub public : visibilité, créations récentes, recherche** — *réalisée*.
-4. Amis : invitations, partage, arrêt du partage, activité des amis.
+4. **Amis : invitations, partage, arrêt du partage, activité des amis** — *réalisée*.
 5. Finitions, tests de bout en bout, rapport final.
 
 ## 3. Travail réalisé
@@ -76,7 +78,7 @@ Points notables :
 
 ### Étape 3 : hub public
 
-- **Visibilité** : une création reste privée tant que son auteur ne la publie pas (bouton 🔒/🌍). `friends` est déjà accepté par l'API pour l'étape 4 et se comporte comme `private` d'ici là.
+- **Visibilité** : une création reste privée tant que son auteur ne la publie pas (bouton de visibilité des pads).
 - **Page `/hub`** (`components/hub-page/`) : chargée à la demande (`loadComponent`, *chunk* séparé de 3,4 Ko compressés), protégée par `authGuard`.
   - « Récemment ajoutées » : les 24 dernières créations publiques, tous utilisateurs confondus. Les siennes sont marquées « par toi ».
   - Recherche par titre : lancée 300 ms après la dernière frappe (`debounceTime`), sans tenir compte des majuscules. Si une réponse ancienne arrive après une plus récente, elle est ignorée.
@@ -84,12 +86,22 @@ Points notables :
   - **Remix** : « 🔀 Remixer » ouvre le panneau de mix de l'étape 2 avec la création publique en A, et ses propres créations au choix pour B. Le mix est enregistré dans ses créations, sans pad, avec `remixOf`.
 - **Ce que le hub expose** : le nom de l'auteur, jamais son e-mail ; pas de numéro de pad (il est personnel).
 
+### Étape 4 : amis
+
+- **Relation d'amitié** (`models/Friendship.js`) : `requester`, `recipient`, `status` (`pending` puis `accepted`), un index unique sur la paire. L'amitié est symétrique une fois acceptée. Refuser, annuler ou retirer un ami **supprime** la relation (pas d'état « refusé » à gérer).
+- **Invitation par e-mail** : l'adresse est normalisée comme à l'inscription. On ne peut pas s'inviter soi-même ni inviter deux fois (409). Si la personne m'avait déjà invité, mon invitation vaut acceptation.
+- **Partage privé** : la visibilité `friends` rend une création visible par mes amis seulement. Le partage s'arrête de deux façons : repasser la création en privée, ou retirer l'ami. Le contrôle est fait côté serveur à chaque requête (`sharedWith(userId)` : publiques + `friends` de mes amis), pour le fil d'activité, la lecture d'une création et la vérification des sources d'un mix.
+- **Activité des amis** : `GET /api/friends/activity` renvoie les 24 dernières créations `friends` ou `public` de mes amis.
+- **Ce que voit un ami** : son nom uniquement, jamais son e-mail (même après une invitation par e-mail).
+- **Suppression de compte** : `DELETE /api/users/me` supprime désormais aussi les créations et les relations d'amitié de l'utilisateur (sinon ses anciens amis verraient un « utilisateur inconnu »).
+
 ### Backend (Express + Mongoose)
 
 - Modèle `models/Creation.js` (propriétaire, titre, visibilité, pad, durée, effet de départ, événements, miniature).
 - Validation dans une fonction pure `validation/creation.js` : seuls les champs connus sont recopiés (pas d'`ownerId` ni d'opérateur MongoDB venant du navigateur), limites sur la durée (10 min), le nombre d'événements (5000) et la miniature (JPEG, 80 Ko).
 - Routes dans `routes/creations.js` (flux route → `auth` → validation → handler → Mongoose → MongoDB), branchées dans `app.js` :
   `GET/POST /api/creations`, `GET/PUT/DELETE /api/creations/:id`, `PUT /api/creations/:id/slot`, `PUT /api/creations/:id/visibility` *(étape 3)*.
+- *(étape 4)* Routes des amis dans `routes/friends.js` : `GET /api/friends`, `POST /api/friends/requests`, `PUT /api/friends/requests/:id/accept`, `DELETE /api/friends/:id`, `GET /api/friends/activity`. Validation et présentation (`toFriendView`, `splitFriendships`) dans la fonction pure `validation/friend.js`.
   Un pad ne contient qu'une création : en ranger une autre libère l'ancienne.
 - *(étape 2)* Champ `remixOf` (au plus 2 identifiants de `Creation`) : la validation refuse tout ce qui n'est pas un ObjectId (dont les opérateurs MongoDB) et retire les doublons ; `POST` vérifie que les créations d'origine appartiennent à l'utilisateur connecté (sinon `400`).
 - *(étape 3)* Routes du hub dans `routes/hub.js` : `GET /api/hub/creations?q=&limit=` (créations publiques, plus récentes d'abord, `populate` du seul nom de l'auteur) et `GET /api/hub/creations/:id` (404 si la création n'est pas publique). Le texte cherché est **échappé** avant d'être utilisé dans `$regex` : impossible d'envoyer une expression régulière coûteuse ou un opérateur MongoDB (`?q[$ne]=` est refusé avec 400). Index `{ visibility, createdAt }` pour la liste du hub. Un mix peut désormais citer une création publique d'un autre utilisateur.
@@ -98,13 +110,15 @@ Points notables :
 
 ## 4. Tests
 
-### Backend — `npm test` (dans `backend/`) : **28 / 28**
+### Backend — `npm test` (dans `backend/`) : **36 / 36**
 
-7 tests existants + 21 nouveaux (`test/creations.test.js`, dont 2 pour l'étape 2 : validation de `remixOf` et schéma ; 6 pour l'étape 3 : visibilités, paramètres de recherche dont `q` objet ou tableau, échappement de la recherche, forme publiée dans le hub sans pad ni e-mail, 400 sur visibilité ou `limit` invalides, 404 sur identifiant invalide ; les 3 nouvelles routes exigent un JWT) : validation (nettoyage, tri, champs ignorés, titre/durée/effet obligatoires, événements invalides, limite d'événements, miniature, pads), schéma Mongoose (valeurs par défaut, relation `User`, énumérations), HTTP sans base (401 sur les 6 routes, 400 sur corps invalide, 404 sur identifiant invalide, 400 sur pad/titre invalides).
+7 tests existants + 21 nouveaux (`test/creations.test.js`, dont 2 pour l'étape 2 : validation de `remixOf` et schéma ; 6 pour l'étape 3 : visibilités, paramètres de recherche dont `q` objet ou tableau, échappement de la recherche, forme publiée dans le hub sans pad ni e-mail, 400 sur visibilité ou `limit` invalides, 404 sur identifiant invalide ; les 3 nouvelles routes exigent un JWT).
 
-### Frontend — `npm test` (dans `frontend-starter/`) : **42 / 42**
+*(étape 4)* `test/friends.test.js` (8) : e-mail d'invitation normalisé, e-mails absents/invalides/injectés refusés, vue d'une relation (sens, pas d'e-mail), tri amis / reçues / envoyées, schéma (statut par défaut et contrôlé, `otherUserId`, index unique), 401 sur les 5 routes, 400 sur e-mail invalide, 404 sur identifiant invalide. : validation (nettoyage, tri, champs ignorés, titre/durée/effet obligatoires, événements invalides, limite d'événements, miniature, pads), schéma Mongoose (valeurs par défaut, relation `User`, énumérations), HTTP sans base (401 sur les 6 routes, 400 sur corps invalide, 404 sur identifiant invalide, 400 sur pad/titre invalides).
 
-4 tests existants + 38 nouveaux :
+### Frontend — `npm test` (dans `frontend-starter/`) : **56 / 56**
+
+4 tests existants + 52 nouveaux :
 
 - `recorder.service.spec.ts` (6) : rien n'est enregistré avant `start()`, horodatage et durée des notes, fermeture des notes encore enfoncées, tri chronologique, limite de 10 min, durée minimale de 1 ms.
 - `performance-player.service.spec.ts` (4) : effet de départ, événements rejoués à leur instant, `stop()`, une nouvelle lecture remplace la précédente.
@@ -112,7 +126,10 @@ Points notables :
 - `immersive-mode.service.spec.ts` (5) : activé par défaut, retour après inactivité, délai relancé à chaque touche, Échap, interrupteur OFF mémorisé.
 - *(étape 2)* `mix-performances.spec.ts` (6) : ordre chronologique, décalage de B et ajout de son effet de départ, priorité de A à instant égal, A et B non modifiées, décalage négatif ramené à 0, limites de l'API.
 - *(étape 2)* `creation-mixer.spec.ts` (6) : pas de mix sans A et B, calcul avec décalage, décalage négatif refusé, écoute/arrêt de l'aperçu, envoi du mix avec `remixOf` et titre, présélection de A (étape 3).
-- *(étape 3)* `hub-page.spec.ts` (5) : liste récente au chargement, recherche après la pause de frappe (une seule requête), réponse en retard ignorée, « par toi », remix enregistré sans pad avec `remixOf`.
+- *(étape 3)* `hub-page.spec.ts` (7) : liste récente au chargement, recherche après la pause de frappe (une seule requête), réponse en retard ignorée, « par toi », remix enregistré sans pad avec `remixOf` ; *(étape 4)* onglet Amis chargé une seule fois et affiché à la place du public, erreur d'activité.
+- *(étape 4)* `friend.service.spec.ts` (3) : routes et méthodes HTTP des amis.
+- *(étape 4)* `friends-panel.spec.ts` (7) : chargement, e-mail invalide non envoyé, invitation croisée acceptée, acceptation triée par nom, refus/annulation sans confirmation, retrait d'un ami avec confirmation, message d'erreur de l'API.
+- *(étape 4)* `visibility.spec.ts` (2) : cycle privée → amis → publique → privée, icônes distinctes.
 
 ### Build et vérification manuelle
 
@@ -128,7 +145,11 @@ Points notables :
   - `POST` avec une création d'origine inconnue → **400** « Création d'origine du mix inconnue » ;
   - affichage mobile : le panneau ne déborde pas ;
   - *(étape 3)* bouton 🔒 → 🌍 : la création apparaît dans `/hub` (« Récemment ajoutées », « par toi ») ; recherche `mont` et `MONTÉE` → 1 résultat, `.*` → 0 (texte cherché tel quel) ; ▶ rejoue la création dans le visualiseur du hub ; « Remixer » → A présélectionnée, mix enregistré (pas de pad, `remixOf` de 2, miniature) ;
-  - API du hub : création privée → **404**, création publique → **200** sans `slot` ni e-mail.
+  - API du hub : création privée → **404**, création publique → **200** sans `slot` ni e-mail ;
+  - *(étape 4)* onglet Amis : panneau et fil d'activité vides affichés ; e-mail invalide → message sous le champ ; s'inviter soi-même → « Tu ne peux pas t'inviter toi-même » ; adresse inconnue → « Aucun utilisateur avec cette adresse e-mail » ;
+  - *(étape 4)* bouton de visibilité : 🔒 → 👥 (`friends`, absente du hub public) → 🌍 (`public`, présente) → 🔒 (`private`, absente), avec le message correspondant ;
+  - *(étape 4)* bug trouvé et corrigé : le formulaire d'invitation n'était pas relié à un `FormGroup`, et l'envoi rechargeait la page.
+  - **Non vérifié à la main** : le parcours complet entre deux comptes (invitation acceptée, création partagée visible dans l'activité, arrêt du partage). Il aurait fallu créer un second compte dans la base Atlas partagée ; ces cas sont couverts par les tests unitaires et la logique serveur.
 
 ## 5. Environnement et points d'attention
 
@@ -139,4 +160,4 @@ Points notables :
 
 ## 6. Prochaine étape
 
-Étape 4 : **amis** — inviter un utilisateur, accepter ou refuser, retirer un ami ; visibilité « amis » réellement partagée ; arrêt d'un partage ; fil d'activité des amis dans le hub.
+Étape 5 : **finitions** — test de bout en bout entre deux comptes (sur une base de test dédiée), pagination du hub et de l'activité, revue d'accessibilité et rapport final.

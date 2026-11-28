@@ -90,3 +90,17 @@ input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .hub-grid { transition: none; }
 }
+
+.hub-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+
+.hub-tabs button {
+  color: #17312a;
+  background: #fff;
+  border: 2px solid #b8cbc5;
+}
+
+.hub-tabs button.active {
+  color: #fff;
+  background: #1d755e;
+  border-color: #1d755e;
+}

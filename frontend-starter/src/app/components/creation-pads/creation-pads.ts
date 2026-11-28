@@ -7,6 +7,7 @@ import { CreationService } from '../../shared/services/creation.service';
 import { PerformancePlayerService } from '../../shared/services/performance-player.service';
 import { MAX_RECORDING_MS, RecorderService } from '../../shared/services/recorder.service';
 import { VisualizerService } from '../../shared/services/visualizer.service';
+import { nextVisibility, VISIBILITY_INFO } from '../../shared/utils/visibility';
 import { CreationMixerComponent, MixResult } from '../creation-mixer/creation-mixer';
 
 /** Fréquence de rafraîchissement du chronomètre d'enregistrement. */
@@ -197,20 +198,29 @@ export class CreationPadsComponent implements OnDestroy {
     this.updateSlot(creation, null);
   }
 
-  /** Publie la création dans le hub, ou la rend de nouveau privée. */
-  togglePublic(creation: Creation): void {
-    const visibility = creation.visibility === 'public' ? 'private' : 'public';
+  readonly visibilityInfo = VISIBILITY_INFO;
+
+  /** Libellé du bouton de visibilité : l'état actuel et ce que fait un clic. */
+  visibilityLabel(creation: Creation): string {
+    const next = VISIBILITY_INFO[nextVisibility(creation.visibility)].label.toLowerCase();
+    return `${creation.title} : ${VISIBILITY_INFO[creation.visibility].label.toLowerCase()}. Passer en « ${next} »`;
+  }
+
+  /** Change la visibilité : privée → amis → publique → privée (repasser en privée arrête le partage). */
+  cycleVisibility(creation: Creation): void {
+    const visibility = nextVisibility(creation.visibility);
     this.busyId.set(creation.id);
     this.api.setVisibility(creation.id, visibility).subscribe({
       next: (updated) => {
         console.debug('[CreationPads] Visibilité changée', updated.id, updated.visibility);
         this.creations.update((list) => list.map((c) => (c.id === updated.id ? updated : c)));
         this.busyId.set(null);
-        this.snackBar.open(
-          visibility === 'public' ? `« ${updated.title} » est publiée dans le hub.` : `« ${updated.title} » est de nouveau privée.`,
-          'Fermer',
-          { duration: 3000 },
-        );
+        const messages = {
+          private: `« ${updated.title} » est de nouveau privée : plus aucun partage.`,
+          friends: `« ${updated.title} » est partagée avec tes amis.`,
+          public: `« ${updated.title} » est publiée dans le hub.`,
+        };
+        this.snackBar.open(messages[updated.visibility], 'Fermer', { duration: 3000 });
       },
       error: (error: HttpErrorResponse) => {
         console.error('[CreationPads] Changement de visibilité impossible', error);

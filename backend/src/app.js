@@ -9,8 +9,11 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { User } from "./models/User.js";
 import { Track } from "./models/Track.js";
+import { Creation } from "./models/Creation.js";
+import { Friendship } from "./models/Friendship.js";
 import { registerCreationRoutes } from "./routes/creations.js";
 import { registerHubRoutes } from "./routes/hub.js";
+import { registerFriendRoutes } from "./routes/friends.js";
 
 // Les fichiers audio restent sur le disque du serveur dans ce TP.
 // MongoDB ne conserve que leurs métadonnées : titre, nom, taille, etc.
@@ -358,6 +361,14 @@ export function createApp() {
 
       // Suppression de toutes les pistes de l'utilisateur
       await Track.deleteMany({ ownerId: userId });
+
+      // Suppression de ses créations Butterchurn et de ses relations d'amitié
+      // (sinon ses anciens amis verraient un « utilisateur inconnu »)
+      const creations = await Creation.deleteMany({ ownerId: userId });
+      const friendships = await Friendship.deleteMany({ $or: [{ requester: userId }, { recipient: userId }] });
+      console.log(
+        `[user] ${creations.deletedCount} création(s) et ${friendships.deletedCount} relation(s) d'amitié supprimées pour ${userId}`,
+      );
 
       // Suppression de l'utilisateur
       await User.findByIdAndDelete(userId);
@@ -746,6 +757,8 @@ export function createApp() {
   registerCreationRoutes(app, auth);
   // Hub : créations publiées par tous les utilisateurs, voir routes/hub.js
   registerHubRoutes(app, auth);
+  // Amis : invitations, partage « amis » et activité, voir routes/friends.js
+  registerFriendRoutes(app, auth);
 
   /** Gestionnaire central des erreurs connues de l'application. */
   app.use((error, _req, res, next) => {

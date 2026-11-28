@@ -29,6 +29,11 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | DELETE | `/creations/:id` | JWT | `204` |
 | GET | `/hub/creations?q=&limit=24` | JWT | `200 HubCreation[]` |
 | GET | `/hub/creations/:id` | JWT | `200 HubCreation` |
+| GET | `/friends` | JWT | `200 {friends,incoming,outgoing}` |
+| POST | `/friends/requests` | `{email}` + JWT | `201 Friend` (ou `200` si acceptée) |
+| PUT | `/friends/requests/:id/accept` | JWT | `200 Friend` |
+| DELETE | `/friends/:id` | JWT | `204` |
+| GET | `/friends/activity` | JWT | `200 HubCreation[]` |
 
 ### `PUT /tracks/:id` - renommer une piste
 
@@ -59,7 +64,7 @@ Chaque `Track` contient maintenant le champ `isFavorite` (booléen, `false` par 
 
 Erreurs courantes : `400` validation, `401` authentification, `404` ressource, `409` email déjà utilisé.
 
-## Créations Butterchurn (mini-projet, étapes 1 à 3)
+## Créations Butterchurn (mini-projet, étapes 1 à 4)
 
 Une **création** est une performance enregistrée sur la page des pistes : l'effet Butterchurn de départ, puis la liste horodatée des notes jouées au piano et des changements d'effet. Le navigateur la rejoue en direct ; aucun fichier n'est stocké. Toutes les routes exigent `Authorization: Bearer <token>` et ne donnent accès qu'aux créations de l'utilisateur connecté (une création d'un autre utilisateur répond `404`).
 
@@ -87,7 +92,7 @@ Une **création** est une performance enregistrée sur la page des pistes : l'ef
 
 - `t` : instant de l'événement en millisecondes depuis le début (0 ≤ t ≤ `durationMs`).
 - `slot` : emplacement (pad) de 0 à 7, ou `null`. Un pad contient au plus une création : en ranger une autre dans le même pad libère l'ancienne (elle reste dans la liste, avec `slot: null`).
-- `visibility` : `"private"` à la création, puis modifiable avec `PUT /creations/:id/visibility`. `public` = visible par tous les utilisateurs connectés dans le hub ; `friends` est réservé au partage entre amis (étape 4) et, d'ici là, se comporte comme `private`.
+- `visibility` : `"private"` à la création, puis modifiable avec `PUT /creations/:id/visibility`. `public` = visible par tous les utilisateurs connectés dans le hub ; `friends` = visible uniquement par mes amis (relation acceptée), dans leur fil d'activité. Repasser en `private` **arrête le partage** ; retirer un ami lui retire l'accès à mes créations `friends`.
 - `thumbnail` : capture JPEG du visualiseur en data URL, ou `null`.
 - `remixOf` : pour un **mix** (superposition de deux créations, calculée dans le navigateur), identifiants des créations d'origine ; `[]` pour une création enregistrée au piano. Supprimer une création d'origine ne supprime pas le mix.
 
@@ -108,9 +113,9 @@ Une **création** est une performance enregistrée sur la page des pistes : l'ef
   - `events` : liste de 5000 événements maximum ; `note` exige `note`, `frequency` (20 à 20000 Hz) et `durationMs` ; `preset` exige `preset`. Les événements sont stockés triés par `t`.
   - `thumbnail` : `null` ou data URL `data:image/jpeg;base64,…` de 80 000 caractères maximum.
   - `slot` : `null` (par défaut) ou entier de 0 à 7.
-  - `remixOf` : `[]` (par défaut) ou liste d'au plus 2 identifiants de créations **de l'utilisateur connecté ou publiques** (doublons supprimés).
+  - `remixOf` : `[]` (par défaut) ou liste d'au plus 2 identifiants de créations **de l'utilisateur connecté, publiques, ou partagées avec lui par un ami** (doublons supprimés).
 - **Réponse** : `201 Creation`.
-- **Erreurs** : `400` si un champ est invalide (message explicite) ou si une création de `remixOf` est inconnue, ou appartient à un autre utilisateur sans être publique, `401` si le token est absent ou invalide, `413` si le corps dépasse 1 Mo.
+- **Erreurs** : `400` si un champ est invalide (message explicite) ou si une création de `remixOf` est inconnue, ou appartient à un autre utilisateur sans lui être visible, `401` si le token est absent ou invalide, `413` si le corps dépasse 1 Mo.
 
 ### `GET /creations/:id` - lire une création
 
@@ -178,9 +183,64 @@ Le hub montre les créations dont `visibility` vaut `public`, quel que soit leur
 - **Réponse** : `200 HubCreation[]`, des plus récentes aux plus anciennes.
 - **Erreurs** : `400` si `q` ou `limit` est invalide, `401`.
 
-### `GET /hub/creations/:id` - lire une création publique
+### `GET /hub/creations/:id` - lire une création publique ou partagée par un ami
 
 - **Authentification** : JWT obligatoire.
 - **Paramètre d'URL** : `id`, identifiant de la création.
-- **Réponse** : `200 HubCreation`.
-- **Erreurs** : `401`, `404` « Création publique inconnue » si l'identifiant est invalide, inconnu ou si la création n'est pas publique.
+- **Réponse** : `200 HubCreation` si la création est publique, ou en visibilité `friends` et que son propriétaire est un ami.
+- **Erreurs** : `401`, `404` « Création publique inconnue » si l'identifiant est invalide, inconnu, ou si la création n'est pas visible par l'utilisateur.
+
+## Amis (mini-projet, étape 4)
+
+Deux utilisateurs deviennent amis quand l'un invite l'autre (par son e-mail) et que l'autre accepte. L'amitié est symétrique. Refuser ou annuler une invitation, et retirer un ami, suppriment la relation.
+
+`DELETE /users/me` supprime aussi les créations de l'utilisateur et toutes ses relations d'amitié (invitations comprises).
+
+`Friend` (une relation vue par l'utilisateur connecté ; l'e-mail de l'autre personne n'est jamais renvoyé) :
+
+```json
+{
+  "id": "6660…",
+  "status": "pending",
+  "direction": "incoming",
+  "user": { "id": "665a…", "name": "Ada" },
+  "createdAt": "2026-11-28T10:00:00.000Z",
+  "updatedAt": "2026-11-28T10:00:00.000Z"
+}
+```
+
+- `status` : `pending` (invitation en attente) ou `accepted` (amis).
+- `direction` : `incoming` si l'autre personne m'a invité, `outgoing` si c'est moi.
+
+### `GET /friends` - mes amis et mes invitations
+
+- **Authentification** : JWT obligatoire.
+- **Réponse** : `200 { "friends": Friend[], "incoming": Friend[], "outgoing": Friend[] }` ; `friends` est trié par nom.
+- **Erreurs** : `401`.
+
+### `POST /friends/requests` - inviter un ami
+
+- **Authentification** : JWT obligatoire.
+- **Corps JSON** : `{ "email": "ada@example.com" }` (espaces et majuscules ignorés).
+- **Réponse** : `201 Friend` (invitation envoyée, `status: "pending"`), ou `200 Friend` avec `status: "accepted"` si cette personne m'avait déjà invité.
+- **Erreurs** : `400` e-mail absent ou invalide, ou invitation de soi-même ; `401` ; `404` aucun utilisateur avec cet e-mail ; `409` déjà amis ou invitation déjà envoyée.
+
+### `PUT /friends/requests/:id/accept` - accepter une invitation
+
+- **Authentification** : JWT obligatoire ; seul le destinataire de l'invitation peut l'accepter.
+- **Paramètre d'URL** : `id`, identifiant de la relation.
+- **Réponse** : `200 Friend` avec `status: "accepted"`.
+- **Erreurs** : `401`, `404` si l'invitation est inconnue, déjà acceptée ou ne m'est pas destinée.
+
+### `DELETE /friends/:id` - refuser, annuler une invitation ou retirer un ami
+
+- **Authentification** : JWT obligatoire ; l'une des deux personnes de la relation.
+- **Paramètre d'URL** : `id`, identifiant de la relation.
+- **Réponse** : `204` sans corps. L'autre personne ne voit plus mes créations `friends`.
+- **Erreurs** : `401`, `404`.
+
+### `GET /friends/activity` - activité de mes amis
+
+- **Authentification** : JWT obligatoire.
+- **Réponse** : `200 HubCreation[]` : les 24 dernières créations de mes amis en visibilité `friends` ou `public`, des plus récentes aux plus anciennes (`[]` sans ami).
+- **Erreurs** : `401`.

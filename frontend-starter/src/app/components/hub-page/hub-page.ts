@@ -7,29 +7,35 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { Creation, HubCreation } from '../../shared/models/creation.model';
 import { AuthService } from '../../shared/services/auth.service';
 import { CreationService } from '../../shared/services/creation.service';
+import { FriendService } from '../../shared/services/friend.service';
 import { PerformancePlayerService } from '../../shared/services/performance-player.service';
 import { VisualizerService } from '../../shared/services/visualizer.service';
 import { ButterchurnVisualizerComponent } from '../butterchurn-visualizer/butterchurn-visualizer';
 import { CreationMixerComponent, MixResult, MixSource } from '../creation-mixer/creation-mixer';
+import { FriendsPanelComponent } from '../friends-panel/friends-panel';
 
 /** Délai avant de lancer la recherche pendant la frappe. */
 export const SEARCH_DEBOUNCE_MS = 300;
 /** Même limite que l'API (paramètre q). */
 export const HUB_QUERY_MAX_LENGTH = 100;
 
+export type HubTab = 'recent' | 'friends';
+
 /**
- * Hub public : créations publiées par tous les utilisateurs (les plus récentes
- * d'abord), recherche par titre, écoute dans le visualiseur et remix avec ses
- * propres créations.
+ * Hub : créations publiées par tous les utilisateurs (les plus récentes
+ * d'abord) avec recherche par titre, et onglet « Amis » (gestion des amis et
+ * activité de leurs créations partagées). Chaque création peut être écoutée
+ * dans le visualiseur et remixée avec ses propres créations.
  */
 @Component({
   selector: 'app-hub-page',
-  imports: [ReactiveFormsModule, ButterchurnVisualizerComponent, CreationMixerComponent],
+  imports: [ReactiveFormsModule, ButterchurnVisualizerComponent, CreationMixerComponent, FriendsPanelComponent],
   templateUrl: './hub-page.html',
   styleUrl: './hub-page.css',
 })
 export class HubPageComponent implements OnDestroy {
   private readonly api = inject(CreationService);
+  private readonly friendsApi = inject(FriendService);
   private readonly auth = inject(AuthService);
   private readonly visualizer = inject(VisualizerService);
   private readonly snackBar = inject(MatSnackBar);
@@ -46,6 +52,14 @@ export class HubPageComponent implements OnDestroy {
   readonly error = signal<string | null>(null);
   /** Texte de la dernière recherche affichée ('' = créations récentes). */
   readonly query = signal('');
+
+  readonly tab = signal<HubTab>('recent');
+  /** Activité des amis (chargée à la première ouverture de l'onglet). */
+  readonly activity = signal<HubCreation[] | null>(null);
+  readonly activityError = signal<string | null>(null);
+
+  /** Les créations affichées dans la grille selon l'onglet. */
+  readonly displayed = computed(() => (this.tab() === 'friends' ? (this.activity() ?? []) : this.creations()));
 
   /** Création publique choisie pour un remix, et mes créations pour la mixer avec. */
   readonly remixTarget = signal<HubCreation | null>(null);
@@ -95,6 +109,28 @@ export class HubPageComponent implements OnDestroy {
         console.error('[HubPage] Chargement du hub impossible', error);
         this.error.set(error.error?.message ?? 'Impossible de charger le hub.');
         this.loading.set(false);
+      },
+    });
+  }
+
+  selectTab(tab: HubTab): void {
+    this.tab.set(tab);
+    if (tab === 'friends' && this.activity() === null) {
+      this.loadActivity();
+    }
+  }
+
+  loadActivity(): void {
+    this.activityError.set(null);
+    this.friendsApi.activity().subscribe({
+      next: (list) => {
+        console.debug('[HubPage] Activité des amis chargée', list.length);
+        this.activity.set(list);
+      },
+      error: (error: HttpErrorResponse) => {
+        console.error("[HubPage] Chargement de l'activité impossible", error);
+        this.activityError.set(error.error?.message ?? "Impossible de charger l'activité de tes amis.");
+        this.activity.set([]);
       },
     });
   }

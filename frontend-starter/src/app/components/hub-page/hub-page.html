@@ -2,55 +2,88 @@
   <div class="hero">
     <p class="eyebrow">LE HUB</p>
     <h1>Créations de la communauté</h1>
-    <p>Écoute les performances publiées par les autres, cherche-les par titre et remixe-les avec les tiennes.</p>
+    <p>Écoute les performances publiées par les autres et celles de tes amis, cherche-les par titre et remixe-les avec les tiennes.</p>
   </div>
 
   <article class="card hub-player">
     <app-butterchurn-visualizer />
   </article>
 
-  <article class="card">
-    <div class="hub-toolbar">
-      <label class="hub-search">
-        <span>Rechercher une création</span>
-        <input
-          type="search"
-          [formControl]="search"
-          [attr.maxlength]="maxQueryLength"
-          placeholder="Titre, par exemple « lune »"
-          autocomplete="off" />
-      </label>
-      @if (search.value) {
-        <button type="button" class="btn-secondary" (click)="clearSearch()">Effacer</button>
-      }
-    </div>
+  <div class="hub-tabs" role="tablist" aria-label="Sections du hub">
+    <button type="button" role="tab" id="tab-recent" aria-controls="panel-hub"
+      [attr.aria-selected]="tab() === 'recent'" [class.active]="tab() === 'recent'" (click)="selectTab('recent')">
+      🌍 Public
+    </button>
+    <button type="button" role="tab" id="tab-friends" aria-controls="panel-hub"
+      [attr.aria-selected]="tab() === 'friends'" [class.active]="tab() === 'friends'" (click)="selectTab('friends')">
+      👥 Amis
+    </button>
+  </div>
 
-    <h2 class="hub-heading" aria-live="polite">
-      @if (query()) {
-        Résultats pour « {{ query() }} » ({{ creations().length }})
-      } @else {
-        🆕 Récemment ajoutées
-      }
-    </h2>
+  @if (tab() === 'friends') {
+    <article class="card">
+      <h2 class="hub-heading">Mes amis</h2>
+      <app-friends-panel (friendsChanged)="loadActivity()" />
+    </article>
+  }
 
-    @if (error(); as message) {
-      <p class="alert-error" role="alert">
-        {{ message }} <button type="button" class="btn-link" (click)="load(search.value)">Réessayer</button>
-      </p>
-    } @else if (loading() && creations().length === 0) {
-      <p aria-live="polite">⏳ Chargement…</p>
-    } @else if (creations().length === 0) {
-      <p class="hub-empty">
-        @if (query()) {
-          Aucune création publique ne correspond à « {{ query() }} ».
-        } @else {
-          Aucune création publique pour l'instant. Publie les tiennes avec le bouton 🔒 de tes pads.
+  <article class="card" id="panel-hub" role="tabpanel" [attr.aria-labelledby]="tab() === 'friends' ? 'tab-friends' : 'tab-recent'">
+    @if (tab() === 'recent') {
+      <div class="hub-toolbar">
+        <label class="hub-search">
+          <span>Rechercher une création</span>
+          <input
+            type="search"
+            [formControl]="search"
+            [attr.maxlength]="maxQueryLength"
+            placeholder="Titre, par exemple « lune »"
+            autocomplete="off" />
+        </label>
+        @if (search.value) {
+          <button type="button" class="btn-secondary" (click)="clearSearch()">Effacer</button>
         }
-      </p>
+      </div>
+
+      <h2 class="hub-heading" aria-live="polite">
+        @if (query()) {
+          Résultats pour « {{ query() }} » ({{ creations().length }})
+        } @else {
+          🆕 Récemment ajoutées
+        }
+      </h2>
+
+      @if (error(); as message) {
+        <p class="alert-error" role="alert">
+          {{ message }} <button type="button" class="btn-link" (click)="load(search.value)">Réessayer</button>
+        </p>
+      } @else if (loading() && creations().length === 0) {
+        <p aria-live="polite">⏳ Chargement…</p>
+      } @else if (creations().length === 0) {
+        <p class="hub-empty">
+          @if (query()) {
+            Aucune création publique ne correspond à « {{ query() }} ».
+          } @else {
+            Aucune création publique pour l'instant. Publie les tiennes avec le bouton 🔒 de tes pads.
+          }
+        </p>
+      }
+    } @else {
+      <h2 class="hub-heading">📰 Activité de mes amis</h2>
+      @if (activityError(); as message) {
+        <p class="alert-error" role="alert">
+          {{ message }} <button type="button" class="btn-link" (click)="loadActivity()">Réessayer</button>
+        </p>
+      } @else if (activity() === null) {
+        <p aria-live="polite">⏳ Chargement…</p>
+      } @else if (activity()?.length === 0) {
+        <p class="hub-empty">
+          Rien pour l'instant : tes amis n'ont encore rien partagé. Partage les tiennes avec le bouton 👥 de tes pads.
+        </p>
+      }
     }
 
-    <ul class="hub-grid" [class.stale]="loading()">
-      @for (creation of creations(); track creation.id) {
+    <ul class="hub-grid" [class.stale]="tab() === 'recent' && loading()">
+      @for (creation of displayed(); track creation.id) {
         <li class="hub-card" [class.playing]="player.playingId() === creation.id">
           <button
             type="button"
@@ -69,6 +102,9 @@
             <small>
               par {{ isMine(creation) ? 'toi' : creation.ownerName }} · {{ formatDuration(creation.durationMs) }} ·
               {{ formatDate(creation.createdAt) }}
+              @if (creation.visibility === 'friends') {
+                · <span title="Partagée avec ses amis">👥</span>
+              }
             </small>
           </div>
           <button type="button" class="btn-secondary hub-remix" (click)="openRemix(creation)"

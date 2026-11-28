@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { Creation } from "../models/Creation.js";
+import { sharedWith } from "../models/Friendship.js";
 import { escapeRegex, parseHubQuery } from "../validation/creation.js";
 
 /**
@@ -34,7 +35,7 @@ export function registerHubRoutes(app, auth) {
     }
   });
 
-  /** Une création publique (pour la rejouer ou la remixer). */
+  /** Une création publique, ou partagée avec moi par un ami (pour la rejouer ou la remixer). */
   app.get("/api/hub/creations/:id", auth, async (req, res, next) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
       console.warn(`[hub] Identifiant invalide : ${req.params.id}`);
@@ -42,7 +43,10 @@ export function registerHubRoutes(app, auth) {
     }
 
     try {
-      const creation = await Creation.findOne({ _id: req.params.id, visibility: "public" }).populate("ownerId", "name");
+      const creation = await Creation.findOne({ _id: req.params.id, ...(await sharedWith(req.auth.sub)) }).populate(
+        "ownerId",
+        "name",
+      );
       if (!creation) {
         console.warn(`[hub] Création publique inconnue : ${req.params.id}`);
         return res.status(404).json({ message: "Création publique inconnue" });
