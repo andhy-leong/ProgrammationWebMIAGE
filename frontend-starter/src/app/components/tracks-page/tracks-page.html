@@ -232,6 +232,7 @@
               autoplay
               [loop]="repeatMode() === 'one'"
               (loadedmetadata)="applySpeed(player)"
+              (play)="connectVisualizer(player)"
               (ended)="onTrackEnded()">
             </audio>
 
@@ -280,6 +281,15 @@
       }
     </article>
   </div>
+
+  <!-- Visualiseur Butterchurn (shaders GPU) : réagit à la musique et au piano -->
+  <article class="card visualizer-section">
+    <h2>🌀 Visualiseur &amp; piano</h2>
+    <app-butterchurn-visualizer />
+    <app-piano class="visualizer-piano" />
+    <h3 class="pads-heading">🎛 Mes créations</h3>
+    <app-creation-pads />
+  </article>
 
   <!-- Section « Mes favoris » : toutes les pistes mises en favoris -->
   <article class="card favorites-section">

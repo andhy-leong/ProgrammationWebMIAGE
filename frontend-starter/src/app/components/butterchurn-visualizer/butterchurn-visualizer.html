@@ -1,0 +1,36 @@
+<!-- Le cadre garde sa place dans la page quand le visualiseur passe en pleine page -->
+<div class="visualizer-frame">
+  <div class="visualizer" [class.immersive]="immersive.active()">
+    <!-- Le rendu Butterchurn (shaders WebGL sur le GPU) est dessiné dans ce canvas -->
+    <canvas #canvas class="visualizer-canvas" role="img" aria-label="Visualisation animée réagissant au son"></canvas>
+
+    @if (visualizer.error(); as message) {
+      <p class="visualizer-overlay" role="alert">{{ message }}</p>
+    } @else if (!visualizer.ready()) {
+      <p class="visualizer-overlay" aria-live="polite">⏳ Chargement des shaders…</p>
+    }
+
+    @if (immersive.active()) {
+      <p class="immersive-hint">Continue de jouer… <kbd>Échap</kbd> pour revenir</p>
+    }
+  </div>
+</div>
+
+<div class="visualizer-controls">
+  <label class="preset-select">
+    <span>Effet</span>
+    <select (change)="changePreset($event)" [disabled]="!visualizer.ready()" aria-label="Choix de l'effet visuel">
+      @for (name of visualizer.presetNames(); track name) {
+        <option [value]="name" [selected]="name === visualizer.currentPreset()">{{ name }}</option>
+      }
+    </select>
+  </label>
+  <button type="button" (click)="visualizer.randomPreset()" [disabled]="!visualizer.ready()">🎲 Effet au hasard</button>
+
+  <!-- Interrupteur : plein écran quand on joue du piano -->
+  <label class="switch">
+    <input type="checkbox" role="switch" [checked]="immersive.enabled()" (change)="toggleImmersive($event)" />
+    <span class="switch-track" aria-hidden="true"></span>
+    <span>Pleine page quand je joue : <strong>{{ immersive.enabled() ? 'ON' : 'OFF' }}</strong></span>
+  </label>
+</div>

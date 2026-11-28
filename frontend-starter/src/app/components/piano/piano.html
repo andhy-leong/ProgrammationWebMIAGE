@@ -1,0 +1,41 @@
+<div class="piano" role="group" aria-label="Piano : chaque touche joue une note et change l'effet visuel">
+  @for (slot of whiteKeys; track slot.key.note) {
+    <div class="key-slot">
+      <button
+        type="button"
+        class="key white"
+        [class.pressed]="pressed().has(slot.key.note)"
+        [attr.aria-label]="slot.key.note + ' (touche ' + slot.key.label + ')'"
+        [attr.aria-pressed]="pressed().has(slot.key.note)"
+        (pointerdown)="onPointerDown($event, slot.key)"
+        (pointerup)="release(slot.key)"
+        (pointerleave)="release(slot.key)"
+        (pointercancel)="release(slot.key)"
+        (click)="onClick($event, slot.key)">
+        <span class="key-label" aria-hidden="true">{{ slot.key.label }}</span>
+      </button>
+
+      @if (slot.sharp; as sharp) {
+        <button
+          type="button"
+          class="key black"
+          [class.pressed]="pressed().has(sharp.note)"
+          [attr.aria-label]="sharp.note + ' (touche ' + sharp.label + ')'"
+          [attr.aria-pressed]="pressed().has(sharp.note)"
+          (pointerdown)="onPointerDown($event, sharp)"
+          (pointerup)="release(sharp)"
+          (pointerleave)="release(sharp)"
+          (pointercancel)="release(sharp)"
+          (click)="onClick($event, sharp)">
+          <span class="key-label" aria-hidden="true">{{ sharp.label }}</span>
+        </button>
+      }
+    </div>
+  }
+</div>
+
+<small class="piano-hint">
+  Joue avec la souris ou le clavier : <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> <kbd>M</kbd>
+  pour les touches blanches, <kbd>Z</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd> pour les noires.
+  Chaque touche déclenche son propre effet Butterchurn.
+</small>

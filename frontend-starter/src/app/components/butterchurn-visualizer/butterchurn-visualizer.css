@@ -1,0 +1,144 @@
+:host { display: block; }
+
+/* Le cadre réserve la place du visualiseur, même quand celui-ci passe en pleine page */
+.visualizer-frame {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+  border-radius: 12px;
+}
+
+.visualizer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+
+/*
+ * Pleine page : le même canvas (un seul contexte WebGL) recouvre tout l'écran.
+ * pointer-events: none laisse les clics passer à la page (le piano reste jouable).
+ */
+.visualizer.immersive {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  animation: immersive-in 0.25s ease-out;
+}
+
+@keyframes immersive-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.visualizer-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.visualizer-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1rem;
+  color: #fff;
+  text-align: center;
+}
+
+.immersive-hint {
+  position: absolute;
+  bottom: 1.5rem;
+  left: 50%;
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  color: #fff;
+  background: #000000b3;
+  border-radius: 999px;
+  transform: translateX(-50%);
+}
+
+.immersive-hint kbd {
+  padding: 0.05rem 0.35rem;
+  font-family: inherit;
+  border: 1px solid #ffffff80;
+  border-radius: 4px;
+}
+
+.visualizer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.preset-select {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.preset-select select {
+  width: 100%;
+  padding: 0.6rem;
+  border: 1px solid #b8cbc5;
+  border-radius: 8px;
+}
+
+/* Interrupteur on/off (case à cocher stylée, rôle « switch ») */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.switch-track {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 24px;
+  background: #8a9a95;
+  border-radius: 999px;
+  transition: background 0.15s;
+}
+
+.switch-track::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  content: '';
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+
+.switch input:checked + .switch-track { background: #1d755e; }
+.switch input:checked + .switch-track::after { transform: translateX(20px); }
+
+.switch input:focus-visible + .switch-track,
+button:focus-visible,
+select:focus-visible {
+  outline: 3px solid #1a73e8;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .visualizer.immersive { animation: none; }
+  .switch-track, .switch-track::after { transition: none; }
+}

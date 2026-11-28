@@ -1,0 +1,112 @@
+<!-- Barre d'enregistrement -->
+<div class="rec-bar">
+  @if (recorder.recording()) {
+    <button type="button" class="btn-rec recording" (click)="stopRecording()">⏹ Arrêter</button>
+    <span class="rec-status" aria-live="polite">
+      <span class="rec-dot" aria-hidden="true"></span>
+      Enregistrement {{ formatDuration(elapsed()) }} · {{ recorder.eventCount() }} événement(s)
+    </span>
+  } @else {
+    <button type="button" class="btn-rec" (click)="startRecording()" [disabled]="!canRecord()">⏺ Enregistrer</button>
+    <small class="rec-hint">Joue du piano, change d'effet ou lance un pad : tout est enregistré.</small>
+  }
+</div>
+
+<!-- Création tout juste enregistrée : on lui donne un nom et un pad -->
+@if (pending(); as current) {
+  <form class="save-form" [formGroup]="saveForm" (ngSubmit)="save()">
+    @if (current.thumbnail) {
+      <img class="save-thumb" [src]="current.thumbnail" alt="Aperçu de la création" width="192" height="108" />
+    }
+    <div class="save-fields">
+      <label>
+        <span>Titre</span>
+        <input formControlName="title" maxlength="80" required />
+        @if (saveForm.controls.title.touched && saveForm.controls.title.invalid) {
+          <small class="field-error" role="alert">Le titre est obligatoire.</small>
+        }
+      </label>
+      <label>
+        <span>Emplacement</span>
+        <select formControlName="slot">
+          <option [ngValue]="null">Aucun pad (bibliothèque)</option>
+          @for (pad of pads(); track pad.slot) {
+            <option [ngValue]="pad.slot">
+              Pad {{ pad.slot + 1 }}{{ pad.creation ? ' — remplace « ' + pad.creation.title + ' »' : ' — libre' }}
+            </option>
+          }
+        </select>
+      </label>
+      <small>{{ formatDuration(current.performance.durationMs) }} · {{ current.performance.events.length }} événement(s)</small>
+      <div class="save-actions">
+        <button type="submit" [disabled]="saving()">{{ saving() ? '⏳ Enregistrement…' : '💾 Sauvegarder' }}</button>
+        <button type="button" class="btn-secondary" (click)="discard()" [disabled]="saving()">Jeter</button>
+      </div>
+    </div>
+  </form>
+}
+
+@if (error(); as message) {
+  <p class="alert-error" role="alert">{{ message }} <button type="button" class="btn-link" (click)="load()">Réessayer</button></p>
+}
+
+<!-- Les 8 emplacements -->
+<div class="pads" role="list" aria-label="Emplacements de créations">
+  @for (pad of pads(); track pad.slot) {
+    <div class="pad" role="listitem" [class.filled]="pad.creation" [class.playing]="pad.creation && player.playingId() === pad.creation.id">
+      @if (pad.creation; as creation) {
+        <button
+          type="button"
+          class="pad-main"
+          (click)="togglePlay(creation)"
+          [attr.aria-label]="(player.playingId() === creation.id ? 'Arrêter ' : 'Rejouer ') + creation.title">
+          @if (creation.thumbnail) {
+            <img [src]="creation.thumbnail" alt="" width="192" height="108" />
+          }
+          <span class="pad-icon" aria-hidden="true">{{ player.playingId() === creation.id ? '⏹' : '▶' }}</span>
+        </button>
+        <div class="pad-footer">
+          <span class="pad-title" [title]="creation.title">{{ pad.slot + 1 }}. {{ creation.title }}</span>
+          <span class="pad-actions">
+            <button type="button" class="btn-icon" (click)="removeFromPad(creation)" [disabled]="busyId() === creation.id"
+              [attr.aria-label]="'Retirer ' + creation.title + ' du pad'" title="Retirer du pad">⏏</button>
+            <button type="button" class="btn-icon" (click)="deleteCreation(creation)" [disabled]="busyId() === creation.id"
+              [attr.aria-label]="'Supprimer ' + creation.title" title="Supprimer">🗑</button>
+          </span>
+        </div>
+      } @else {
+        <div class="pad-empty">
+          <span>Pad {{ pad.slot + 1 }}</span>
+          <small>vide</small>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<!-- Créations rangées dans aucun pad -->
+@if (library().length > 0) {
+  <details class="library">
+    <summary>Autres créations ({{ library().length }})</summary>
+    @for (creation of library(); track creation.id) {
+      <div class="library-item">
+        <span class="library-title">{{ creation.title }} <small>{{ formatDuration(creation.durationMs) }}</small></span>
+        <span class="library-actions">
+          <button type="button" class="btn-icon" (click)="togglePlay(creation)"
+            [attr.aria-label]="(player.playingId() === creation.id ? 'Arrêter ' : 'Rejouer ') + creation.title">
+            {{ player.playingId() === creation.id ? '⏹' : '▶' }}
+          </button>
+          <select (change)="assignSlot(creation, $event)" [disabled]="busyId() === creation.id"
+            [attr.aria-label]="'Ranger ' + creation.title + ' dans un pad'">
+            <option value="" selected>Ranger dans…</option>
+            @for (pad of pads(); track pad.slot) {
+              <option [value]="pad.slot">Pad {{ pad.slot + 1 }}{{ pad.creation ? ' (occupé)' : '' }}</option>
+            }
+          </select>
+          <button type="button" class="btn-icon" (click)="deleteCreation(creation)" [disabled]="busyId() === creation.id"
+            [attr.aria-label]="'Supprimer ' + creation.title">🗑</button>
+        </span>
+      </div>
+    }
+  </details>
+}

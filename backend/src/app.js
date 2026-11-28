@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { User } from "./models/User.js";
 import { Track } from "./models/Track.js";
+import { registerCreationRoutes } from "./routes/creations.js";
 
 // Les fichiers audio restent sur le disque du serveur dans ce TP.
 // MongoDB ne conserve que leurs métadonnées : titre, nom, taille, etc.
@@ -167,7 +168,8 @@ export function createApp() {
   // Express ne gère pas nativement le JSON : ce middleware transforme le corps JSON en objet JavaScript 
   // accessible via req.body.
   // Il est placé avant les routes pour que toutes les requêtes JSON soient traitées.
-  app.use(express.json());
+  // Limite relevée à 1 Mo : une création Butterchurn contient une miniature et jusqu'à 5000 événements.
+  app.use(express.json({ limit: "1mb" }));
 
   /** Endpoint public utilisé pour vérifier que l'API répond. */
   app.get("/api/health", (_req, res) => {
@@ -738,6 +740,9 @@ export function createApp() {
       next(error);
     }
   });
+
+  // Créations Butterchurn enregistrées (performances piano + effets) : voir routes/creations.js
+  registerCreationRoutes(app, auth);
 
   /** Gestionnaire central des erreurs connues de l'application. */
   app.use((error, _req, res, next) => {

@@ -8,9 +8,22 @@ import { Track } from '../../shared/models/track.model';
 import { FileSizePipe } from '../../shared/pipes/file-size.pipe';
 import { AuthService } from '../../shared/services/auth.service';
 import { TrackService } from '../../shared/services/track.service';
+import { VisualizerService } from '../../shared/services/visualizer.service';
+import { ButterchurnVisualizerComponent } from '../butterchurn-visualizer/butterchurn-visualizer';
+import { CreationPadsComponent } from '../creation-pads/creation-pads';
+import { PianoComponent } from '../piano/piano';
 
 @Component({
-  imports: [ReactiveFormsModule, MatPaginatorModule, MatSnackBarModule, DatePipe, FileSizePipe],
+  imports: [
+    ReactiveFormsModule,
+    MatPaginatorModule,
+    MatSnackBarModule,
+    DatePipe,
+    FileSizePipe,
+    ButterchurnVisualizerComponent,
+    PianoComponent,
+    CreationPadsComponent,
+  ],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
   // Écoute la touche Espace sur toute la page et appelle onSpaceKey()
@@ -22,6 +35,7 @@ export class TracksPageComponent implements OnDestroy {
   private readonly service = inject(TrackService);
   private readonly auth = inject(AuthService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly visualizer = inject(VisualizerService);
 
 
   readonly tracks = signal<Track[]>([]);
@@ -403,6 +417,11 @@ export class TracksPageComponent implements OnDestroy {
       },
       error: (error) => console.error('[TracksPage] Lecture impossible', error),
     });
+  }
+
+  // Appelée quand la musique démarre : son son est envoyé au visualiseur Butterchurn
+  connectVisualizer(player: HTMLAudioElement): void {
+    this.visualizer.connectMediaElement(player);
   }
 
   // Appelée quand l'utilisateur choisit une vitesse dans la liste

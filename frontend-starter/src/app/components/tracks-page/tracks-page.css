@@ -442,3 +442,20 @@
 }
 
 
+
+/* Section visualiseur Butterchurn + piano */
+.visualizer-section {
+  margin-top: 1rem;
+}
+
+.visualizer-section h2 {
+  margin-top: 0;
+}
+
+.visualizer-piano {
+  margin-top: 1rem;
+}
+
+.pads-heading {
+  margin: 1.25rem 0 0.5rem;
+}
