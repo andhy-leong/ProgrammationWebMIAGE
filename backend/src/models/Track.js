@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { fixFileNameEncoding } from "../utils/file-name.js";
 
 /*
  * Ce schéma conserve les métadonnées d'une piste. Le fichier audio lui-même
@@ -38,8 +39,11 @@ schema.methods.toPublic = function () {
   return {
     id: this.id,
     ownerId: String(this.ownerId),
-    title: this.title,
-    originalName: this.originalName,
+    // Les pistes envoyées avant la correction de Multer ont des accents cassés
+    // (« SÃ©bastien ») : on les répare au moment de les envoyer au frontend.
+    // Le titre aussi, car par défaut il reprend le nom du fichier.
+    title: fixFileNameEncoding(this.title),
+    originalName: fixFileNameEncoding(this.originalName),
     mimeType: this.mimeType,
     size: this.size,
     hasCover: Boolean(this.hasCover || this.coverStoredName),

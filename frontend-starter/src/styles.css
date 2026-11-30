@@ -258,6 +258,54 @@ audio { width: 100%; height: 40px; border-radius: 999px; }
 .alert-success { color: var(--am-success); background: rgba(48, 209, 88, 0.12); border: 1px solid rgba(48, 209, 88, 0.3); }
 .alert-info { color: var(--am-info); background: rgba(100, 210, 255, 0.12); border: 1px solid rgba(100, 210, 255, 0.3); }
 
+/* ---------- Curseur fin façon Apple (barre de progression, volume) ----------
+   Utilisation : <input type="range" class="am-slider" [style.--progress]="'40%'">
+   --progress indique jusqu'où colorer la barre (la partie déjà écoutée). */
+.am-slider {
+  --progress: 0%;
+  --fill: var(--am-text);
+  --rest: rgba(255, 255, 255, 0.18);
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.am-slider:focus { box-shadow: none; }
+
+/* La barre (Chrome, Edge, Safari) */
+.am-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--fill) var(--progress), var(--rest) var(--progress));
+  border-radius: 999px;
+}
+/* Le rond (caché, il apparaît au survol) */
+.am-slider::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transition: opacity 0.15s;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.am-slider:hover::-webkit-slider-thumb,
+.am-slider:focus-visible::-webkit-slider-thumb { opacity: 1; }
+
+/* Même chose pour Firefox */
+.am-slider::-moz-range-track { height: 4px; background: var(--rest); border-radius: 999px; }
+.am-slider::-moz-range-progress { height: 4px; background: var(--fill); border-radius: 999px; }
+.am-slider::-moz-range-thumb { width: 12px; height: 12px; background: white; border: 0; border-radius: 50%; }
+
+/* Version pour la vue plein écran (sur fond coloré) */
+.am-slider.light { --rest: rgba(255, 255, 255, 0.25); --fill: rgba(255, 255, 255, 0.9); }
+
 /* ---------- Barre de défilement discrète ---------- */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--am-surface-3); border-radius: 999px; border: 2px solid var(--am-bg); }

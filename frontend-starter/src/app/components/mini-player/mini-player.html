@@ -1,0 +1,83 @@
+@if (player.currentTrack(); as track) {
+  <div class="mini-player" role="region" aria-label="Lecteur de musique">
+
+    <!-- Gauche : pochette + titre (clic = ouvrir la vue « En cours de lecture ») -->
+    <button type="button" class="now" (click)="player.expanded.set(true)" title="Ouvrir « En cours de lecture »">
+      <img [src]="player.coverUrl(track)" alt="" class="cover" />
+      <span class="now-text">
+        <b>{{ track.title }}</b>
+        <small>{{ player.loading() ? 'Chargement…' : track.originalName }}</small>
+      </span>
+    </button>
+
+    <!-- Centre : boutons de lecture + barre de progression -->
+    <div class="center">
+      <div class="controls">
+        <button type="button" class="ctrl small" [class.on]="player.shuffle()" (click)="player.toggleShuffle()"
+          [attr.aria-pressed]="player.shuffle()" aria-label="Lecture aléatoire" title="Aléatoire">
+          <app-icon name="shuffle" />
+        </button>
+        <button type="button" class="ctrl prev" (click)="player.previous()" aria-label="Morceau précédent" title="Précédent">
+          <app-icon name="previous" />
+        </button>
+        <button type="button" class="ctrl play" (click)="player.togglePlay()"
+          [attr.aria-label]="player.isPlaying() ? 'Pause' : 'Lecture'">
+          <app-icon [name]="player.isPlaying() ? 'pause' : 'play'" />
+        </button>
+        <button type="button" class="ctrl" (click)="player.next()" aria-label="Morceau suivant" title="Suivant">
+          <app-icon name="next" />
+        </button>
+        <button type="button" class="ctrl small" [class.on]="player.repeatMode() !== 'none'" (click)="player.cycleRepeat()"
+          [attr.aria-label]="'Répétition : ' + (player.repeatMode() === 'none' ? 'désactivée' : player.repeatMode() === 'all' ? 'toute la file' : 'ce morceau')"
+          title="Répétition">
+          <app-icon [name]="player.repeatMode() === 'one' ? 'repeatOne' : 'repeat'" />
+        </button>
+      </div>
+
+      <div class="progress-row">
+        <span class="time">{{ player.formatTime(player.currentTime()) }}</span>
+        <!-- --progress sert au CSS pour colorer la partie déjà écoutée -->
+        <input type="range" class="am-slider" min="0" step="0.1"
+          [max]="player.duration() || 0" [value]="player.currentTime()"
+          [style.--progress]="player.progress() + '%'"
+          (input)="onSeek($event)" aria-label="Position dans le morceau" />
+        <span class="time">-{{ player.formatTime(player.duration() - player.currentTime()) }}</span>
+      </div>
+    </div>
+
+    <!-- Droite : volume, file d'attente, plein écran, fermer -->
+    <div class="right">
+      <button type="button" class="ctrl small" (click)="player.toggleMute()"
+        [attr.aria-label]="player.muted() ? 'Remettre le son' : 'Couper le son'">
+        <app-icon [name]="player.muted() ? 'volumeOff' : 'volume'" />
+      </button>
+      <input type="range" class="am-slider volume" min="0" max="1" step="0.01"
+        [value]="player.muted() ? 0 : player.volume()"
+        [style.--progress]="(player.muted() ? 0 : player.volume() * 100) + '%'"
+        (input)="onVolume($event)" aria-label="Volume" />
+      <button type="button" class="ctrl small" [class.on]="player.queueOpen()" (click)="player.queueOpen.set(!player.queueOpen())"
+        [attr.aria-pressed]="player.queueOpen()" aria-label="File d'attente" title="File d'attente">
+        <app-icon name="queue" />
+      </button>
+      <button type="button" class="ctrl small" (click)="player.expanded.set(true)" aria-label="Plein écran" title="En cours de lecture">
+        <app-icon name="expand" />
+      </button>
+      <button type="button" class="ctrl small" (click)="player.stop()" aria-label="Arrêter et fermer le lecteur" title="Fermer">
+        <app-icon name="close" />
+      </button>
+    </div>
+  </div>
+
+  <!-- Tiroir « File d'attente » qui sort à droite (sauf si la vue plein écran est ouverte) -->
+  @if (player.queueOpen() && !player.expanded()) {
+    <aside class="queue-drawer" aria-label="File d'attente">
+      <div class="drawer-header">
+        <h2>File d'attente</h2>
+        <button type="button" class="ctrl small" (click)="player.queueOpen.set(false)" aria-label="Fermer la file d'attente">
+          <app-icon name="close" />
+        </button>
+      </div>
+      <app-queue-panel />
+    </aside>
+  }
+}

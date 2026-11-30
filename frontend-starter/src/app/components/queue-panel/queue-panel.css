@@ -1,0 +1,154 @@
+:host { display: block; }
+
+.queue-heading {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.queue-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.25rem;
+}
+.queue-title-row .queue-heading { margin: 0; }
+
+.btn-clear {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8rem;
+  color: var(--am-accent);
+  background: transparent;
+}
+.btn-clear:hover:not(:disabled) { background: var(--am-accent-soft); }
+
+.queue-list {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Une ligne de la file */
+.queue-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.4rem;
+  background: transparent;
+  border-radius: var(--am-radius-sm);
+}
+.queue-item:hover { background: rgba(255, 255, 255, 0.06); }
+.queue-item.current { background: rgba(255, 255, 255, 0.08); }
+
+/* Le bouton prend toute la place : cliquer sur le morceau le lance */
+.queue-jump {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+}
+.queue-jump:hover:not(:disabled) { background: transparent; }
+.queue-jump:active:not(:disabled) { transform: none; }
+
+.queue-cover {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+
+.queue-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Titre trop long : coupé avec « … » */
+.queue-text b,
+.queue-text small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.queue-text b { font-size: 0.88rem; font-weight: 600; }
+.queue-text small { font-size: 0.75rem; }
+
+.btn-icon {
+  display: grid;
+  place-items: center;
+  padding: 0.35rem;
+  font-size: 1rem;
+  color: var(--am-text-2);
+  background: transparent;
+  border-radius: 50%;
+}
+.btn-icon:hover:not(:disabled) { color: var(--am-text); background: rgba(255, 255, 255, 0.1); }
+
+.drag-handle {
+  display: grid;
+  place-items: center;
+  padding: 0.35rem;
+  font-size: 1.1rem;
+  color: var(--am-text-3);
+  cursor: grab;
+}
+.drag-handle:active { cursor: grabbing; }
+
+.queue-empty {
+  padding: 0.75rem 0.4rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--am-text-2);
+}
+
+/* ---------- Glisser-déposer (classes ajoutées par Angular CDK) ---------- */
+/* Copie du morceau qui suit la souris */
+.cdk-drag-preview {
+  background: var(--am-surface-3);
+  border-radius: var(--am-radius-sm);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+/* Emplacement où le morceau va atterrir */
+.cdk-drag-placeholder { opacity: 0.25; }
+/* Les autres morceaux glissent doucement pour faire de la place */
+.cdk-drag-animating,
+.queue-list.cdk-drop-list-dragging .queue-item:not(.cdk-drag-placeholder) {
+  transition: transform 0.2s cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* ---------- Petit égaliseur animé ---------- */
+.equalizer {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  width: 16px;
+  height: 14px;
+  margin-right: 0.4rem;
+}
+.equalizer i {
+  flex: 1;
+  height: 100%;
+  background: var(--am-accent);
+  border-radius: 1px;
+  animation: bounce 0.9s ease-in-out infinite;
+}
+.equalizer i:nth-child(2) { animation-delay: -0.3s; }
+.equalizer i:nth-child(3) { animation-delay: -0.6s; }
+/* En pause : les barres s'arrêtent */
+.equalizer.paused i { animation-play-state: paused; }
+
+@keyframes bounce {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+.equalizer i { transform-origin: bottom; }
+
+@media (prefers-reduced-motion: reduce) {
+  .equalizer i { animation: none; transform: scaleY(0.6); }
+}

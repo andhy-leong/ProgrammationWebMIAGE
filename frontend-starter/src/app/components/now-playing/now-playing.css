@@ -1,0 +1,227 @@
+:host { display: contents; }
+
+/* La vue recouvre tout l'écran (le visualiseur « immersif » reste au-dessus : z-index 1000) */
+.now-playing {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  overflow-y: auto;
+  background: #000;
+  animation: open 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes open {
+  from { opacity: 0; transform: translateY(40px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Fond flouté ---------- */
+.backdrop {
+  position: fixed;
+  inset: -15%;
+  width: 130%;
+  height: 130%;
+  object-fit: cover;
+  filter: blur(80px) saturate(1.6);
+  pointer-events: none;
+}
+
+/* Voile sombre pour que le texte reste lisible */
+.backdrop-shade {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+}
+
+/* ---------- Bouton fermer en haut à gauche ---------- */
+.btn-close {
+  position: fixed;
+  top: 1.25rem;
+  left: 1.25rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  font-size: 1.8rem;
+  color: white;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+}
+.btn-close:hover:not(:disabled) { background: rgba(255, 255, 255, 0.24); }
+
+/* ---------- Mise en page ---------- */
+.layout {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 3rem;
+  min-height: 100%;
+  padding: 4.5rem 2rem 2.5rem;
+}
+
+/* Avec la file d'attente : deux colonnes */
+.layout.with-queue {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  align-items: start;
+}
+
+.main-col {
+  display: grid;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 440px;
+  align-self: center;
+}
+
+/* ---------- Grande pochette ---------- */
+.big-cover {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 14px;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.55);
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.45s;
+}
+
+/* En pause : la pochette rétrécit (effet Apple Music) */
+.big-cover.paused {
+  transform: scale(0.82);
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.4);
+}
+
+.info h1 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.6rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: white;
+}
+
+.info p {
+  margin: 0.15rem 0 0;
+  overflow: hidden;
+  font-size: 1.05rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.progress .am-slider { width: 100%; }
+
+.times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.3rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* ---------- Commandes ---------- */
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.5rem;
+}
+
+.ctrl {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  font-size: 2.1rem;
+  color: white;
+  background: transparent;
+  border-radius: 50%;
+}
+.ctrl:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+
+.ctrl.play { width: 72px; height: 72px; font-size: 3rem; }
+
+.ctrl.side { width: 40px; height: 40px; font-size: 1.3rem; color: rgba(255, 255, 255, 0.6); }
+.ctrl.side.on,
+.ctrl.side.on:hover:not(:disabled) { color: white; background: rgba(255, 255, 255, 0.2); }
+
+.ctrl.mini { width: 32px; height: 32px; font-size: 1.1rem; color: rgba(255, 255, 255, 0.7); }
+
+.volume-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.volume-row .am-slider { flex: 1; }
+
+/* ---------- Options ---------- */
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1.25rem;
+  padding-top: 0.5rem;
+}
+
+.option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.option select {
+  padding: 0.3rem 0.55rem;
+  font-size: 0.82rem;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.btn-queue {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.82rem;
+  color: white;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+.btn-queue:hover:not(:disabled) { background: rgba(255, 255, 255, 0.24); }
+.btn-queue.on,
+.btn-queue.on:hover:not(:disabled) { color: #111; background: white; }
+
+/* ---------- Colonne file d'attente ---------- */
+.queue-col {
+  width: 100%;
+  max-height: calc(100vh - 7rem);
+  overflow-y: auto;
+  padding: 1.1rem 1.2rem;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--am-radius-lg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.queue-col h2 { margin: 0; font-size: 1.25rem; color: white; }
+
+/* ---------- Petit écran : une seule colonne ---------- */
+@media (max-width: 860px) {
+  .layout,
+  .layout.with-queue { grid-template-columns: minmax(0, 1fr); padding: 4.5rem 1.25rem 2rem; }
+  .main-col { max-width: 360px; }
+  .queue-col { max-height: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .now-playing { animation: none; }
+  .big-cover { transition: none; }
+}

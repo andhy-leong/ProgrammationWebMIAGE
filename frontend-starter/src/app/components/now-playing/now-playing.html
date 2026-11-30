@@ -1,0 +1,101 @@
+@if (player.currentTrack(); as track) {
+  <div class="now-playing" role="dialog" aria-modal="true" aria-label="En cours de lecture">
+
+    <!-- Fond : la pochette, très floutée, comme sur Apple Music -->
+    <img [src]="player.coverUrl(track)" alt="" class="backdrop" aria-hidden="true" />
+    <div class="backdrop-shade" aria-hidden="true"></div>
+
+    <button #closeButton type="button" class="btn-close" (click)="close()" aria-label="Fermer (Échap)" title="Fermer (Échap)">
+      <app-icon name="chevronDown" />
+    </button>
+
+    <div class="layout" [class.with-queue]="player.queueOpen()">
+
+      <!-- Colonne principale : pochette + commandes -->
+      <section class="main-col">
+        <!-- La pochette rétrécit un peu quand on met en pause -->
+        <img [src]="player.coverUrl(track)" [alt]="'Pochette de ' + track.title" class="big-cover" [class.paused]="!player.isPlaying()" />
+
+        <div class="info">
+          <h1>{{ track.title }}</h1>
+          <p>{{ player.loading() ? 'Chargement…' : track.originalName }}</p>
+        </div>
+
+        <!-- Barre de progression -->
+        <div class="progress">
+          <input type="range" class="am-slider light" min="0" step="0.1"
+            [max]="player.duration() || 0" [value]="player.currentTime()"
+            [style.--progress]="player.progress() + '%'"
+            (input)="onSeek($event)" aria-label="Position dans le morceau" />
+          <div class="times">
+            <span>{{ player.formatTime(player.currentTime()) }}</span>
+            <span>-{{ player.formatTime(player.duration() - player.currentTime()) }}</span>
+          </div>
+        </div>
+
+        <!-- Commandes principales -->
+        <div class="controls">
+          <button type="button" class="ctrl side" [class.on]="player.shuffle()" (click)="player.toggleShuffle()"
+            [attr.aria-pressed]="player.shuffle()" aria-label="Lecture aléatoire" title="Aléatoire">
+            <app-icon name="shuffle" />
+          </button>
+          <button type="button" class="ctrl" (click)="player.previous()" aria-label="Morceau précédent">
+            <app-icon name="previous" />
+          </button>
+          <button type="button" class="ctrl play" (click)="player.togglePlay()"
+            [attr.aria-label]="player.isPlaying() ? 'Pause' : 'Lecture'">
+            <app-icon [name]="player.isPlaying() ? 'pause' : 'play'" />
+          </button>
+          <button type="button" class="ctrl" (click)="player.next()" aria-label="Morceau suivant">
+            <app-icon name="next" />
+          </button>
+          <button type="button" class="ctrl side" [class.on]="player.repeatMode() !== 'none'" (click)="player.cycleRepeat()"
+            [attr.aria-label]="'Répétition : ' + (player.repeatMode() === 'none' ? 'désactivée' : player.repeatMode() === 'all' ? 'toute la file' : 'ce morceau')"
+            title="Répétition">
+            <app-icon [name]="player.repeatMode() === 'one' ? 'repeatOne' : 'repeat'" />
+          </button>
+        </div>
+
+        <!-- Volume -->
+        <div class="volume-row">
+          <button type="button" class="ctrl mini" (click)="player.toggleMute()"
+            [attr.aria-label]="player.muted() ? 'Remettre le son' : 'Couper le son'">
+            <app-icon [name]="player.muted() ? 'volumeOff' : 'volume'" />
+          </button>
+          <input type="range" class="am-slider light" min="0" max="1" step="0.01"
+            [value]="player.muted() ? 0 : player.volume()"
+            [style.--progress]="(player.muted() ? 0 : player.volume() * 100) + '%'"
+            (input)="onVolume($event)" aria-label="Volume" />
+        </div>
+
+        <!-- Options : vitesse, lecture automatique, file d'attente -->
+        <div class="options">
+          <label class="option">
+            <span>Vitesse</span>
+            <select (change)="onSpeed($event)" aria-label="Vitesse de lecture">
+              @for (speed of player.speeds; track speed) {
+                <option [value]="speed" [selected]="speed === player.speed()">x{{ speed }}</option>
+              }
+            </select>
+          </label>
+          <label class="option">
+            <input type="checkbox" [checked]="player.autoNext()" (change)="onAutoNext($event)" />
+            <span>Enchaîner automatiquement</span>
+          </label>
+          <button type="button" class="btn-queue" [class.on]="player.queueOpen()" (click)="player.queueOpen.set(!player.queueOpen())"
+            [attr.aria-pressed]="player.queueOpen()">
+            <app-icon name="queue" /> File d'attente
+          </button>
+        </div>
+      </section>
+
+      <!-- Colonne de droite : la file d'attente -->
+      @if (player.queueOpen()) {
+        <section class="queue-col" aria-label="File d'attente">
+          <h2>File d'attente</h2>
+          <app-queue-panel />
+        </section>
+      }
+    </div>
+  </div>
+}

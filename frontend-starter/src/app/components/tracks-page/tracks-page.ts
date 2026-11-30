@@ -1,16 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
-import { Component, computed, ElementRef, inject, OnDestroy, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Track } from '../../shared/models/track.model';
 import { FileSizePipe } from '../../shared/pipes/file-size.pipe';
-import { AuthService } from '../../shared/services/auth.service';
+import { PlayerService } from '../../shared/services/player.service';
 import { TrackService } from '../../shared/services/track.service';
-import { VisualizerService } from '../../shared/services/visualizer.service';
 import { ButterchurnVisualizerComponent } from '../butterchurn-visualizer/butterchurn-visualizer';
 import { CreationPadsComponent } from '../creation-pads/creation-pads';
+import { IconComponent } from '../icon/icon';
 import { PianoComponent } from '../piano/piano';
 
 @Component({
@@ -23,19 +23,19 @@ import { PianoComponent } from '../piano/piano';
     ButterchurnVisualizerComponent,
     PianoComponent,
     CreationPadsComponent,
+    IconComponent,
   ],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
-  // Écoute la touche Espace sur toute la page et appelle onSpaceKey()
-  host: {
-    '(document:keydown.space)': 'onSpaceKey($event)',
-  },
 })
 export class TracksPageComponent implements OnDestroy {
   private readonly service = inject(TrackService);
-  private readonly auth = inject(AuthService);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly visualizer = inject(VisualizerService);
+  /**
+   * Lecteur partagé par toute l'app : la lecture, la file d'attente, l'aléatoire,
+   * la répétition et la touche Espace sont gérés dans PlayerService.
+   */
+  readonly player = inject(PlayerService);
 
 
   readonly tracks = signal<Track[]>([]);
@@ -55,33 +55,6 @@ export class TracksPageComponent implements OnDestroy {
 
   // Liste des pistes mises en favoris (affichée dans la section « Mes favoris »)
   readonly favorites = signal<Track[]>([]);
-  readonly currentTrack = signal<Track | null>(null);
-  readonly audioUrl = signal('');
-
-  // Vitesses de lecture proposées (de x0.25 à x2.5)
-  readonly speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5];
-  // Vitesse choisie actuellement (x1 = vitesse normale)
-  readonly playbackSpeed = signal(1);
-
-  // Mode de répétition :
-  // 'none' = pas de répétition, 'one' = répéter la musique, 'all' = répéter la playlist
-  readonly repeatMode = signal('none');
-
-  // Liste de lecture
-  // originalList : les pistes dans l'ordre normal
-  // playlist : les pistes dans l'ordre où elles seront jouées (mélangées si « Aléatoire » est activé)
-  readonly originalList = signal<Track[]>([]);
-  readonly playlist = signal<Track[]>([]);
-  // true quand on a cliqué sur « Tout lire » : les pistes s'enchaînent jusqu'à la fin
-  readonly playingAll = signal(false);
-  // true quand la lecture aléatoire est activée
-  readonly shuffle = signal(false);
-  // true quand la lecture automatique est activée : à la fin d'une piste, la suivante démarre
-  readonly autoNext = signal(true);
-
-  // Accès à la balise <audio #player> du HTML (pour la touche Espace)
-  readonly player = viewChild<ElementRef<HTMLAudioElement>>('player');
-
   readonly title = new FormControl('', { nonNullable: true });
 
   coverFile?: File;
@@ -227,15 +200,20 @@ export class TracksPageComponent implements OnDestroy {
   readonly coverMessage = signal<string | null>(null);
   readonly coverError = signal<string | null>(null);
   readonly updatingCoverTrackId = signal<string | null>(null);
-  readonly coverVersion = signal<Record<string, number>>({});
 
+  // L'adresse de la pochette est calculée par le lecteur partagé,
+  // pour que la même image s'affiche dans la liste, le mini-lecteur et la file d'attente
   getTrackCoverUrl(track: Track): string {
-    if (track.hasCover) {
-      const v = this.coverVersion()[track.id] || 0;
-      const baseUrl = this.service.coverUrl(track.id, this.auth.token());
-      return v > 0 ? `${baseUrl}&v=${v}` : baseUrl;
-    }
-    return '/default-cover.svg';
+    return this.player.coverUrl(track);
+  }
+
+  // « Tout lire » et ▶ : on confie la liste au lecteur partagé
+  playAll(list: Track[]): void {
+    this.player.playAll(list);
+  }
+
+  playOne(track: Track, list: Track[]): void {
+    this.player.playOne(track, list);
   }
 
   onCoverChangeForTrack(event: Event, track: Track): void {
@@ -259,13 +237,9 @@ export class TracksPageComponent implements OnDestroy {
         this.tracks.update((list) =>
           list.map((t) => (t.id === track.id ? { ...t, hasCover: true } : t))
         );
-        // Force le rechargement immédiat de l'image par cache-busting
-        this.coverVersion.update((v) => ({ ...v, [track.id]: Date.now() }));
-
-        // Synchroniser le lecteur si ce morceau est actuellement en lecture
-        if (this.currentTrack()?.id === track.id) {
-          this.currentTrack.update((current) => (current ? { ...current, hasCover: true } : null));
-        }
+        // Force le rechargement immédiat de l'image partout (liste, lecteur, file d'attente)
+        this.player.updateTrack(track.id, { hasCover: true });
+        this.player.refreshCover(track.id);
 
         this.loadFavorites(); // la nouvelle pochette s'affiche aussi dans « Mes favoris »
         this.coverMessage.set(`L'image de couverture du morceau « ${track.title} » a été mise à jour.`);
@@ -298,13 +272,9 @@ export class TracksPageComponent implements OnDestroy {
         this.tracks.update((list) =>
           list.map((t) => (t.id === track.id ? { ...t, hasCover: false } : t))
         );
-        // Mettre à jour la version pour forcer l'affichage du default-cover.svg
-        this.coverVersion.update((v) => ({ ...v, [track.id]: Date.now() }));
-
-        // Synchroniser le lecteur si ce morceau est actuellement en lecture
-        if (this.currentTrack()?.id === track.id) {
-          this.currentTrack.update((current) => (current ? { ...current, hasCover: false } : null));
-        }
+        // Le lecteur affiche aussi l'image par défaut
+        this.player.updateTrack(track.id, { hasCover: false });
+        this.player.refreshCover(track.id);
 
         this.loadFavorites(); // l'image par défaut s'affiche aussi dans « Mes favoris »
         this.coverMessage.set(`L'image personnalisée de « ${track.title} » a été supprimée (image par défaut rétablie).`);
@@ -406,228 +376,6 @@ export class TracksPageComponent implements OnDestroy {
     });
   }
 
-  play(track: Track): void {
-    this.service.audio(track.id).subscribe({
-      next: (blob) => {
-        console.debug('[TracksPage] Audio chargé', track.id);
-        const previousUrl = this.audioUrl();
-        if (previousUrl) URL.revokeObjectURL(previousUrl);
-        this.audioUrl.set(URL.createObjectURL(blob));
-        this.currentTrack.set(track);
-      },
-      error: (error) => console.error('[TracksPage] Lecture impossible', error),
-    });
-  }
-
-  // Appelée quand la musique démarre : son son est envoyé au visualiseur Butterchurn
-  connectVisualizer(player: HTMLAudioElement): void {
-    this.visualizer.connectMediaElement(player);
-  }
-
-  // Appelée quand l'utilisateur choisit une vitesse dans la liste
-  changeSpeed(event: Event, player: HTMLAudioElement): void {
-    const select = event.target as HTMLSelectElement;
-    const speed = Number(select.value);
-    this.playbackSpeed.set(speed);
-    player.playbackRate = speed;
-  }
-
-  // Appelée quand une nouvelle piste est chargée :
-  // le navigateur remet la vitesse à x1, donc on remet la vitesse choisie
-  applySpeed(player: HTMLAudioElement): void {
-    player.playbackRate = this.playbackSpeed();
-  }
-
-  // Appelée quand l'utilisateur choisit un mode de répétition
-  changeRepeatMode(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    this.repeatMode.set(select.value);
-  }
-
-  // Bouton « Tout lire » : lit toute la liste à la suite
-  playAll(list: Track[]): void {
-    if (list.length === 0) {
-      return;
-    }
-    this.playingAll.set(true);
-    this.originalList.set(list);
-    this.buildPlaylist(null);
-    this.play(this.playlist()[0]);
-  }
-
-  // Bouton ▶ d'une piste : lit cette piste.
-  // On garde quand même la liste, pour le mode « Répéter la playlist ».
-  playOne(track: Track, list: Track[]): void {
-    this.playingAll.set(false);
-    this.originalList.set(list);
-    this.buildPlaylist(track);
-    this.play(track);
-  }
-
-  // Bouton « Aléatoire » : active ou désactive la lecture aléatoire
-  toggleShuffle(): void {
-    this.shuffle.set(!this.shuffle());
-    // On refait l'ordre de lecture, en gardant la piste en cours comme point de départ
-    this.buildPlaylist(this.currentTrack());
-  }
-
-  // Prépare l'ordre de lecture à partir de originalList.
-  // firstTrack : la piste qui doit être jouée en premier en mode aléatoire (ou null)
-  private buildPlaylist(firstTrack: Track | null): void {
-    const list = this.originalList();
-
-    // Lecture normale : on garde l'ordre de la liste
-    if (!this.shuffle() || list.length === 0) {
-      this.playlist.set([...list]);
-      return;
-    }
-
-    // Lecture aléatoire : on mélange la liste
-    const mixed = this.shuffleList(list);
-
-    // On met firstTrack au début de la liste mélangée
-    if (firstTrack) {
-      const index = mixed.findIndex((t) => t.id === firstTrack.id);
-      if (index !== -1) {
-        mixed.splice(index, 1); // on l'enlève de sa place
-        mixed.unshift(firstTrack); // on la remet au début
-      }
-    }
-
-    this.playlist.set(mixed);
-  }
-
-  // Renvoie une copie mélangée de la liste (méthode de « Fisher-Yates »)
-  private shuffleList(list: Track[]): Track[] {
-    const copy = [...list];
-    // On part de la fin, et on échange chaque piste avec une piste prise au hasard avant elle
-    for (let i = copy.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1)); // nombre au hasard entre 0 et i
-      const temp = copy[i];
-      copy[i] = copy[j];
-      copy[j] = temp;
-    }
-    return copy;
-  }
-
-  // Case à cocher « Lecture automatique »
-  changeAutoNext(event: Event): void {
-    const checkbox = event.target as HTMLInputElement;
-    this.autoNext.set(checkbox.checked);
-  }
-
-  // Touche Espace : met en pause ou relance la musique
-  onSpaceKey(event: Event): void {
-    const target = event.target as HTMLElement;
-
-    // Si on écrit dans un champ (ex : la recherche), Espace doit écrire un espace normalement.
-    // Si la barre audio a le focus, le navigateur gère déjà Espace tout seul.
-    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.tagName === 'AUDIO') {
-      return;
-    }
-
-    const audio = this.player()?.nativeElement;
-    if (!audio) {
-      return; // aucune musique lancée
-    }
-
-    // Empêche le défilement de la page et le « clic » sur le dernier bouton cliqué
-    event.preventDefault();
-
-    if (audio.paused) {
-      audio.play();
-    } else {
-      audio.pause();
-    }
-  }
-
-  // Bouton ⏹ : arrête complètement la lecture et ferme le lecteur
-  stopAll(): void {
-    // On libère le fichier audio gardé en mémoire par le navigateur
-    const url = this.audioUrl();
-    if (url) {
-      URL.revokeObjectURL(url);
-    }
-
-    // Quand audioUrl est vide, le lecteur disparaît de la page, donc le son s'arrête
-    this.audioUrl.set('');
-    this.currentTrack.set(null);
-
-    // On arrête aussi l'enchaînement « Tout lire »
-    this.playingAll.set(false);
-  }
-
-  // Bouton ⏭ : passe à la piste suivante de la liste de lecture
-  nextTrack(): void {
-    const list = this.playlist();
-    if (list.length === 0) {
-      return;
-    }
-
-    const currentIndex = list.findIndex((t) => t.id === this.currentTrack()?.id);
-    let nextIndex = currentIndex + 1;
-
-    // Après la dernière piste, on revient à la première
-    if (nextIndex >= list.length) {
-      nextIndex = 0;
-    }
-
-    this.play(list[nextIndex]);
-  }
-
-  // Bouton ⏮ : revient à la piste précédente de la liste de lecture
-  previousTrack(): void {
-    const list = this.playlist();
-    if (list.length === 0) {
-      return;
-    }
-
-    const currentIndex = list.findIndex((t) => t.id === this.currentTrack()?.id);
-    let previousIndex = currentIndex - 1;
-
-    // Avant la première piste, on va à la dernière
-    if (previousIndex < 0) {
-      previousIndex = list.length - 1;
-    }
-
-    this.play(list[previousIndex]);
-  }
-
-  // Appelée quand une musique est terminée
-  // (en mode 'one', elle n'est jamais appelée car le navigateur relance la musique tout seul)
-  onTrackEnded(): void {
-    // Ni « Tout lire », ni « Répéter la playlist », ni « Lecture automatique » :
-    // on s'arrête après cette piste
-    if (!this.playingAll() && this.repeatMode() !== 'all' && !this.autoNext()) {
-      return;
-    }
-
-    if (this.playlist().length === 0) {
-      return;
-    }
-
-    // On cherche la position de la musique qui vient de se terminer
-    const currentIndex = this.playlist().findIndex((t) => t.id === this.currentTrack()?.id);
-    let nextIndex = currentIndex + 1;
-
-    // C'était la dernière piste de la liste
-    if (nextIndex >= this.playlist().length) {
-      if (this.repeatMode() !== 'all') {
-        this.playingAll.set(false); // fin de la lecture
-        return;
-      }
-      // « Répéter la playlist » : on recommence au début
-      nextIndex = 0;
-      // En aléatoire, on mélange à nouveau pour que le nouveau tour soit différent
-      if (this.shuffle()) {
-        this.buildPlaylist(null);
-      }
-    }
-
-    this.play(this.playlist()[nextIndex]);
-  }
-
-  // Appelée quand l'utilisateur clique sur « Renommer »
   renameTrack(track: Track): void {
     // On ouvre une petite fenêtre qui propose l'ancien titre
     const newTitle = window.prompt('Nouveau titre :', track.title);
@@ -659,10 +407,8 @@ export class TracksPageComponent implements OnDestroy {
           list.map((t) => (t.id === track.id ? { ...t, title: title } : t))
         );
 
-        // Si cette piste est en cours de lecture, on met aussi à jour le lecteur
-        if (this.currentTrack()?.id === track.id) {
-          this.currentTrack.update((current) => (current ? { ...current, title: title } : null));
-        }
+        // Le nouveau titre s'affiche aussi dans le lecteur et la file d'attente
+        this.player.updateTrack(track.id, { title: title });
 
         this.renamingTrackId.set(null);
         this.loadFavorites(); // le titre change aussi dans « Mes favoris »
@@ -691,15 +437,8 @@ export class TracksPageComponent implements OnDestroy {
           panelClass: ['snackbar-success'],
         });
 
-        // Si la piste supprimée est en cours de lecture, stopper le lecteur et libérer l'ObjectURL
-        if (this.currentTrack()?.id === track.id) {
-          const url = this.audioUrl();
-          if (url) {
-            URL.revokeObjectURL(url);
-            this.audioUrl.set('');
-          }
-          this.currentTrack.set(null);
-        }
+        // On retire la piste de la file d'attente (le lecteur s'arrête si elle jouait)
+        this.player.removeTrack(track.id);
 
         // Limite de pagination : si la dernière piste d'une page > 1 est supprimée, revenir à la page précédente
         if (this.tracks().length === 1 && this.page() > 1) {
@@ -707,26 +446,14 @@ export class TracksPageComponent implements OnDestroy {
         }
         this.load();
         this.loadFavorites(); // la piste supprimée disparaît aussi de « Mes favoris »
-
-        // On retire aussi la piste de la liste de lecture
-        this.originalList.update((list) => list.filter((t) => t.id !== track.id));
-        this.playlist.update((list) => list.filter((t) => t.id !== track.id));
       },
       error: (error: HttpErrorResponse) => {
         console.error('[TracksPage] Suppression impossible', error);
         this.deletingTrackId.set(null);
 
-        // Si la piste supprimée est en cours de lecture, réinitialiser le lecteur audio
-        if (this.currentTrack()?.id === track.id) {
-          const url = this.audioUrl();
-          if (url) {
-            URL.revokeObjectURL(url);
-            this.audioUrl.set('');
-          }
-          this.currentTrack.set(null);
-        }
-
         if (error.status === 404) {
+          // La piste n'existe plus : on la retire aussi de la file d'attente
+          this.player.removeTrack(track.id);
           this.snackBar.open(
             `Cette piste n'existe plus ou a déjà été supprimée (par exemple dans un autre onglet).`,
             'Fermer',
@@ -752,11 +479,7 @@ export class TracksPageComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    const url = this.audioUrl();
-    if (url) {
-      URL.revokeObjectURL(url);
-      this.audioUrl.set('');
-    }
+    // La musique, elle, continue : elle est gérée par le PlayerService
     const coverUrl = this.coverPreviewUrl();
     if (coverUrl) {
       URL.revokeObjectURL(coverUrl);

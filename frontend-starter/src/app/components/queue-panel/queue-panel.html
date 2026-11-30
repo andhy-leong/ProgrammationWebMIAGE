@@ -1,0 +1,59 @@
+<!-- Morceau en cours -->
+@if (player.currentTrack(); as current) {
+  <h3 class="queue-heading">En cours de lecture</h3>
+  <div class="queue-item current">
+    <img [src]="player.coverUrl(current)" alt="" class="queue-cover" />
+    <div class="queue-text">
+      <b>{{ current.title }}</b>
+      <small>{{ current.originalName }}</small>
+    </div>
+    <!-- Petites barres animées « égaliseur » pendant la lecture -->
+    <span class="equalizer" [class.paused]="!player.isPlaying()" aria-hidden="true">
+      <i></i><i></i><i></i>
+    </span>
+  </div>
+}
+
+<!-- Liste « À suivre » -->
+<div class="queue-title-row">
+  <h3 class="queue-heading">À suivre</h3>
+  @if (player.upNext().length > 0) {
+    <button type="button" class="btn-clear" (click)="player.clearUpNext()">Effacer</button>
+  }
+</div>
+
+<!-- cdkDropList : la liste dans laquelle on peut glisser-déposer -->
+<ol class="queue-list" cdkDropList (cdkDropListDropped)="drop($event)" aria-label="Morceaux à suivre">
+  <!-- $index fait partie du suivi : un même morceau peut être deux fois dans la file -->
+  @for (track of player.upNext(); track track.id + '-' + $index; let i = $index) {
+    <li class="queue-item" cdkDrag cdkDragLockAxis="y">
+      <button
+        type="button"
+        class="queue-jump"
+        (click)="player.jumpToUpNext(i)"
+        [attr.aria-label]="'Lire maintenant ' + track.title">
+        <img [src]="player.coverUrl(track)" alt="" class="queue-cover" />
+        <span class="queue-text">
+          <b>{{ track.title }}</b>
+          <small>{{ track.originalName }}</small>
+        </span>
+      </button>
+      <button
+        type="button"
+        class="btn-icon"
+        (click)="player.removeFromUpNext(i)"
+        [attr.aria-label]="'Retirer ' + track.title + ' de la file'"
+        title="Retirer de la file">
+        <app-icon name="close" />
+      </button>
+      <!-- Poignée : on attrape ici pour déplacer le morceau -->
+      <span class="drag-handle" cdkDragHandle title="Glisser pour déplacer" aria-hidden="true">
+        <app-icon name="drag" />
+      </span>
+    </li>
+  } @empty {
+    <li class="queue-empty">
+      Rien à suivre. Utilise « Lire ensuite » ou « Ajouter à la file » sur un morceau.
+    </li>
+  }
+</ol>

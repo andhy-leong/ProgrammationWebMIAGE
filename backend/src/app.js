@@ -14,6 +14,7 @@ import { Friendship } from "./models/Friendship.js";
 import { registerCreationRoutes } from "./routes/creations.js";
 import { registerHubRoutes } from "./routes/hub.js";
 import { registerFriendRoutes } from "./routes/friends.js";
+import { fixFileNameEncoding } from "./utils/file-name.js";
 
 // Les fichiers audio restent sur le disque du serveur dans ce TP.
 // MongoDB ne conserve que leurs métadonnées : titre, nom, taille, etc.
@@ -119,6 +120,11 @@ const storage = multer.diskStorage({
 const upload = multer({
   storage,
   limits: { fileSize: MAX_FILE_SIZE },
+  /*
+   * Les navigateurs envoient le nom du fichier en UTF-8. Par défaut, Multer le
+   * lit en latin1, ce qui casse les accents (« Sébastien » → « SÃ©bastien »).
+   */
+  defParamCharset: "utf8",
   fileFilter: (_request, file, callback) => {
     if (file.fieldname === "audio") {
       if (allowed.has(file.mimetype)) {
@@ -415,6 +421,10 @@ export function createApp() {
         ...track,
         id: String(track._id),
         _id: undefined,
+        // .lean() ne passe pas par toPublic() : on répare ici aussi les accents
+        // cassés des pistes envoyées avant la correction de Multer
+        title: fixFileNameEncoding(track.title),
+        originalName: fixFileNameEncoding(track.originalName),
       }));
 
       console.log(`[tracks] ${publicItems.length} piste(s) envoyée(s) sur ${total}`);

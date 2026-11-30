@@ -131,6 +131,7 @@ nav a.active .nav-icon { color: var(--am-accent); }
 .btn-logout:hover:not(:disabled) { background: var(--am-surface-3); }
 
 main { width: 100%; min-width: 0; }
+main.with-player { padding-bottom: 8rem; }
 
 /* ---------- Petit écran : la barre latérale devient une barre en haut ---------- */
 @media (max-width: 860px) {

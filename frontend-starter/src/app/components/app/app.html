@@ -37,6 +37,15 @@
   }
 </aside>
 
-<main>
+<!-- with-player : on laisse de la place en bas pour que le mini-lecteur ne cache rien -->
+<main [class.with-player]="player.currentTrack()">
   <router-outlet />
 </main>
+
+<!-- Mini-lecteur en bas de l'écran (il ne s'affiche que si un morceau est lancé) -->
+<app-mini-player />
+
+<!-- Vue « En cours de lecture » en plein écran -->
+@if (player.expanded()) {
+  <app-now-playing />
+}
