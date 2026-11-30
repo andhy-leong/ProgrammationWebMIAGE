@@ -1,5 +1,13 @@
 # Guitar Practice Cloud — package étudiant
 
+## 🎬 Démo vidéo
+
+[![Démo vidéo de Guitar Practice Cloud (10 min)](docs/demo-thumbnail.jpg)](https://youtu.be/frnGcOejhXE)
+
+Bibliothèque de backing tracks, lecteur et file d'attente, mixeur de musiques,
+piano et visualiseur, hub public, amis et remix : la présentation complète en
+10 minutes (partie d'Andhy puis partie de Valentin).
+
 Ce dépôt contient uniquement les ressources nécessaires aux trois TP :
 `backend/` et `frontend-starter/`, ainsi que les sujets et documents utiles.
 
