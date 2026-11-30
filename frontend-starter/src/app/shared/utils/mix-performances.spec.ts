@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_CREATION_DURATION_MS, MAX_CREATION_EVENTS, Performance } from '../models/creation.model';
-import { mixPerformances } from './mix-performances';
+import { chainPerformances, mixPerformances } from './mix-performances';
 
 const a: Performance = {
   durationMs: 3000,
@@ -68,5 +68,38 @@ describe('mixPerformances', () => {
     expect(mix.durationMs).toBe(MAX_CREATION_DURATION_MS);
     expect(mix.events.length).toBe(MAX_CREATION_EVENTS);
     expect(mix.events.every((e) => e.t <= MAX_CREATION_DURATION_MS)).toBe(true);
+  });
+});
+
+describe('chainPerformances', () => {
+  it('met B à la suite de A : la durée s’additionne et l’effet de B démarre à la fin de A', () => {
+    const suite = chainPerformances(a, b);
+    expect(suite.durationMs).toBe(5000); // 3 s + 2 s
+    expect(suite.initialPreset).toBe('Effet A');
+    expect(suite.events.map((e) => [e.t, e.type])).toEqual([
+      [0, 'note'],
+      [1000, 'preset'],
+      [3000, 'preset'], // effet de départ de B
+      [3500, 'note'],
+      [4500, 'preset'],
+    ]);
+    expect(suite.events[2]).toMatchObject({ preset: 'Effet B' });
+  });
+
+  it('ajoute la pause demandée entre A et B (une pause négative compte pour 0)', () => {
+    expect(chainPerformances(a, b, 1000).durationMs).toBe(6000);
+    expect(chainPerformances(a, b, 1000).events[2].t).toBe(4000);
+    expect(chainPerformances(a, b, -500).durationMs).toBe(5000);
+  });
+
+  it('ne modifie ni A ni B et respecte la durée maximale', () => {
+    const before = JSON.stringify([a, b]);
+    chainPerformances(a, b);
+    expect(JSON.stringify([a, b])).toBe(before);
+
+    const long: Performance = { ...a, durationMs: MAX_CREATION_DURATION_MS - 1000 };
+    const suite = chainPerformances(long, b);
+    expect(suite.durationMs).toBe(MAX_CREATION_DURATION_MS);
+    expect(suite.events.every((e) => e.t <= MAX_CREATION_DURATION_MS)).toBe(true);
   });
 });

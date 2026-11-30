@@ -3,13 +3,20 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Creation, MAX_CREATION_DURATION_MS, Performance } from '../../shared/models/creation.model';
 import { PerformancePlayerService } from '../../shared/services/performance-player.service';
-import { mixPerformances } from '../../shared/utils/mix-performances';
+import { chainPerformances, mixPerformances } from '../../shared/utils/mix-performances';
 
 /** Identifiant de lecture de l'aperçu (distinct de celui des créations). */
 export const MIX_PREVIEW_ID = 'mix-preview';
 
 /** Ce dont le mix a besoin : une création personnelle ou une création publique du hub. */
 export type MixSource = Pick<Creation, 'id' | 'title' | 'durationMs' | 'initialPreset' | 'events'>;
+
+/**
+ * Façon de combiner A et B :
+ * - `overlay` : superposition, B démarre `offsetSeconds` après le début de A ;
+ * - `chain` : addition, B démarre à la fin de A (après `gapSeconds` de pause).
+ */
+export type MixMode = 'overlay' | 'chain';
 
 /** Mix prêt à être nommé et sauvegardé par le composant parent. */
 export interface MixResult {
@@ -19,8 +26,9 @@ export interface MixResult {
 }
 
 /**
- * Panneau « Mixer A + B » : superpose deux créations (B peut démarrer plus tard),
- * permet d'écouter le résultat, puis le transmet au parent pour la sauvegarde.
+ * Panneau « Mixer A + B » : superpose deux créations (B peut démarrer plus tard)
+ * ou les met à la suite (A puis B), permet d'écouter le résultat, puis le
+ * transmet au parent pour la sauvegarde.
  */
 @Component({
   selector: 'app-creation-mixer',
@@ -45,7 +53,13 @@ export class CreationMixerComponent implements OnDestroy {
   readonly form = new FormGroup({
     a: new FormControl<string | null>(null, Validators.required),
     b: new FormControl<string | null>(null, Validators.required),
+    mode: new FormControl<MixMode>('overlay', { nonNullable: true }),
     offsetSeconds: new FormControl(0, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0), Validators.max(this.maxOffsetSeconds)],
+    }),
+    /** Pause entre la fin de A et le début de B (mode addition). */
+    gapSeconds: new FormControl(0, {
       nonNullable: true,
       validators: [Validators.required, Validators.min(0), Validators.max(this.maxOffsetSeconds)],
     }),
@@ -64,14 +78,18 @@ export class CreationMixerComponent implements OnDestroy {
     };
   });
 
+  readonly mode = computed<MixMode>(() => this.formValue().mode ?? 'overlay');
+
   /** Le mix calculé en direct (null tant que A et B ne sont pas choisies ou que le décalage est invalide). */
   readonly mix = computed<Performance | null>(() => {
     const { a, b } = this.sources();
-    const offset = Number(this.formValue().offsetSeconds);
-    if (!a || !b || !Number.isFinite(offset) || offset < 0 || offset > this.maxOffsetSeconds) {
+    const value = this.formValue();
+    const chain = this.mode() === 'chain';
+    const seconds = Number(chain ? value.gapSeconds : value.offsetSeconds);
+    if (!a || !b || !Number.isFinite(seconds) || seconds < 0 || seconds > this.maxOffsetSeconds) {
       return null;
     }
-    return mixPerformances(a, b, offset * 1000);
+    return chain ? chainPerformances(a, b, seconds * 1000) : mixPerformances(a, b, seconds * 1000);
   });
 
   constructor() {
@@ -104,7 +122,9 @@ export class CreationMixerComponent implements OnDestroy {
     if (this.previewing()) {
       this.player.stop();
     }
+    const chain = this.mode() === 'chain';
     console.debug('[CreationMixer] Mix prêt', {
+      mode: this.mode(),
       a: a.id,
       b: b.id,
       events: mix.events.length,
@@ -112,7 +132,8 @@ export class CreationMixerComponent implements OnDestroy {
     this.mixReady.emit({
       performance: mix,
       remixOf: [a.id, b.id],
-      title: `Mix ${a.title} + ${b.title}`.slice(0, 80),
+      // Addition : « P1 + P2 » ; superposition : « Mix P1 + P2 »
+      title: `${chain ? '' : 'Mix '}${a.title} + ${b.title}`.slice(0, 80),
     });
   }
 
