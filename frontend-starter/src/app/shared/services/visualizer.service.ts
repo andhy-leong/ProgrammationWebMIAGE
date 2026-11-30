@@ -38,8 +38,8 @@ export class VisualizerService {
   private frameId = 0;
   /** Incrémenté à chaque attach/detach pour ignorer un chargement devenu obsolète. */
   private attachToken = 0;
-  /** Un <audio> ne peut être relié qu'une seule fois à Web Audio. */
-  private readonly connectedMedia = new WeakSet<HTMLMediaElement>();
+  /** Un <audio> ne peut être relié qu'une seule fois à Web Audio : on garde son réglage de volume. */
+  private readonly connectedMedia = new WeakMap<HTMLMediaElement, GainNode>();
   private readonly activeNotes = new Map<string, ActiveNote>();
 
   readonly ready = signal(false);
@@ -260,18 +260,22 @@ export class VisualizerService {
   }
 
   /**
-   * Fait passer le son d'un <audio> par le visualiseur.
-   * À appeler sur l'événement (play) : il faut un geste utilisateur pour activer l'audio.
+   * Fait passer le son d'un <audio> par le visualiseur, à travers un réglage de volume
+   * personnel (GainNode) : <audio> → volume → entrée commune → haut-parleurs + visualiseur.
+   * Renvoie ce réglage de volume : le lecteur s'en sert pour le volume et les fondus enchaînés.
+   * Un même <audio> n'est relié qu'une seule fois (le navigateur interdit de le faire deux fois).
    */
-  connectMediaElement(media: HTMLMediaElement): void {
+  connectMediaElement(media: HTMLMediaElement): GainNode {
     const { context, input } = this.ensureAudioGraph();
     void context.resume();
-    if (this.connectedMedia.has(media)) {
-      return;
+    let gain = this.connectedMedia.get(media);
+    if (!gain) {
+      gain = context.createGain();
+      context.createMediaElementSource(media).connect(gain).connect(input);
+      this.connectedMedia.set(media, gain);
+      console.debug('[Visualizer] Lecteur audio relié au visualiseur');
     }
-    context.createMediaElementSource(media).connect(input);
-    this.connectedMedia.add(media);
-    console.debug('[Visualizer] Lecteur audio relié au visualiseur');
+    return gain;
   }
 
   /**

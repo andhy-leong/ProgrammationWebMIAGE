@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { PlayHistory } from "../models/PlayHistory.js";
 import { Track } from "../models/Track.js";
 import { parseHistoryLimit, validateHistoryInput } from "../validation/history.js";
@@ -25,6 +26,29 @@ export function registerHistoryRoutes(app, auth) {
       res.json(visible.map((entry) => entry.toPublic()));
     } catch (error) {
       console.error("[history] Erreur de lecture de l'historique", error);
+      next(error);
+    }
+  });
+
+  /** Nombre d'écoutes de chacune de mes pistes : { "counts": { "<trackId>": 3, … } }. */
+  app.get("/api/history/counts", auth, async (req, res, next) => {
+    try {
+      // aggregate ne convertit pas tout seul le texte en ObjectId : on le fait nous-mêmes
+      const userId = new mongoose.Types.ObjectId(req.auth.sub);
+      // $group regroupe les écoutes par piste et compte combien il y en a dans chaque groupe
+      const groups = await PlayHistory.aggregate([
+        { $match: { userId } },
+        { $group: { _id: "$track", count: { $sum: 1 } } },
+      ]);
+
+      const counts = {};
+      for (const group of groups) {
+        counts[String(group._id)] = group.count;
+      }
+      console.log(`[history] Compteurs d'écoute de ${groups.length} piste(s) envoyés à ${req.auth.sub}`);
+      res.json({ counts });
+    } catch (error) {
+      console.error("[history] Erreur de calcul des compteurs d'écoute", error);
       next(error);
     }
   });

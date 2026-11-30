@@ -270,6 +270,13 @@ Le lecteur enregistre une écoute quand un morceau a été écouté au moins 10 
 - **Réponse** : `200 HistoryEntry[]`, des plus récentes aux plus anciennes. Un même morceau peut apparaître plusieurs fois (une entrée par écoute).
 - **Erreurs** : `401` si le token est absent ou invalide.
 
+### `GET /history/counts` - nombre d'écoutes par piste
+
+- **Authentification** : JWT obligatoire.
+- **Paramètres** : aucun.
+- **Réponse** : `200 { "counts": { "<trackId>": 3, "<trackId>": 1 } }` : pour chaque piste écoutée au moins une fois, son nombre d'écoutes dans l'historique. Une piste jamais écoutée n'apparaît pas (compte = 0). Effacer l'historique remet les compteurs à zéro.
+- **Erreurs** : `401` si le token est absent ou invalide.
+
 ### `POST /history` - enregistrer une écoute
 
 - **Authentification** : JWT obligatoire. Seul le propriétaire de la piste peut enregistrer une écoute.

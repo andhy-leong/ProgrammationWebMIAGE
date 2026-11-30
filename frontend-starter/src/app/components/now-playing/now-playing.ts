@@ -1,5 +1,5 @@
-import { afterNextRender, Component, ElementRef, inject, viewChild } from '@angular/core';
-import { PlayerService } from '../../shared/services/player.service';
+import { afterNextRender, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
+import { CROSSFADE_MAX_SECONDS, CROSSFADE_MIN_SECONDS, PlayerService } from '../../shared/services/player.service';
 import { IconComponent } from '../icon/icon';
 import { QueuePanelComponent } from '../queue-panel/queue-panel';
 
@@ -53,5 +53,22 @@ export class NowPlayingComponent {
 
   onAutoNext(event: Event): void {
     this.player.autoNext.set((event.target as HTMLInputElement).checked);
+  }
+
+  // ---------- Fondu enchaîné ----------
+  readonly crossfadeMin = CROSSFADE_MIN_SECONDS;
+  readonly crossfadeMax = CROSSFADE_MAX_SECONDS;
+
+  /** Position du curseur en % (pour colorer la partie gauche de la barre). */
+  readonly crossfadePercent = computed(
+    () => ((this.player.crossfadeSeconds() - this.crossfadeMin) / (this.crossfadeMax - this.crossfadeMin)) * 100,
+  );
+
+  onCrossfadeToggle(event: Event): void {
+    this.player.setCrossfade((event.target as HTMLInputElement).checked);
+  }
+
+  onCrossfadeSeconds(event: Event): void {
+    this.player.setCrossfade(true, Number((event.target as HTMLInputElement).value));
   }
 }

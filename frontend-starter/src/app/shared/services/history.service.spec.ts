@@ -34,6 +34,13 @@ describe('HistoryService', () => {
     expect(service.version()).toBe(before + 1);
   });
 
+  it("counts() renvoie directement le dictionnaire { trackId: nombre d'écoutes }", () => {
+    service.counts().subscribe((counts) => expect(counts).toEqual({ a1: 3, b2: 1 }));
+    const req = httpMock.expectOne('/api/history/counts');
+    expect(req.request.method).toBe('GET');
+    req.flush({ counts: { a1: 3, b2: 1 } });
+  });
+
   it("clear() fait un DELETE et prévient la page", () => {
     const before = service.version();
     service.clear().subscribe();

@@ -1,11 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
-import { Component, computed, inject, OnDestroy, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnDestroy, signal, untracked } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Track } from '../../shared/models/track.model';
 import { FileSizePipe } from '../../shared/pipes/file-size.pipe';
+import { HistoryService } from '../../shared/services/history.service';
 import { PlayerService } from '../../shared/services/player.service';
 import { QueueActionsService } from '../../shared/services/queue-actions.service';
 import { TrackService } from '../../shared/services/track.service';
@@ -40,6 +41,7 @@ export class TracksPageComponent implements OnDestroy {
    */
   readonly player = inject(PlayerService);
   private readonly queueActions = inject(QueueActionsService);
+  private readonly history = inject(HistoryService);
 
 
   readonly tracks = signal<Track[]>([]);
@@ -67,8 +69,13 @@ export class TracksPageComponent implements OnDestroy {
 
   // Signaux de filtrage et tri
   readonly searchFilter = signal('');
-  readonly sortBy = signal<'date-desc' | 'date-asc' | 'title-asc' | 'title-desc' | 'size-asc' | 'size-desc'>('date-desc');
+  readonly sortBy = signal<
+    'date-desc' | 'date-asc' | 'title-asc' | 'title-desc' | 'size-asc' | 'size-desc' | 'plays-desc'
+  >('date-desc');
   readonly sizeFilter = signal<'all' | 'small' | 'medium' | 'large'>('all');
+
+  /** Nombre d'écoutes de chaque piste (calculé par le serveur à partir de l'historique). */
+  readonly playCounts = signal<Record<string, number>>({});
 
   readonly hasActiveFilters = computed(() => {
     return this.searchFilter().trim().length > 0 || this.sortBy() !== 'date-desc' || this.sizeFilter() !== 'all';
@@ -78,6 +85,7 @@ export class TracksPageComponent implements OnDestroy {
     const query = this.searchFilter().trim().toLowerCase();
     const sort = this.sortBy();
     const size = this.sizeFilter();
+    const counts = this.playCounts();
 
     let result = [...this.tracks()];
 
@@ -110,6 +118,11 @@ export class TracksPageComponent implements OnDestroy {
           return a.size - b.size;
         case 'size-desc':
           return b.size - a.size;
+        case 'plays-desc': {
+          // Le plus écouté en premier ; à égalité, le plus récent d'abord
+          const difference = (counts[b.id] ?? 0) - (counts[a.id] ?? 0);
+          return difference !== 0 ? difference : new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        }
         case 'date-asc':
           return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
         case 'date-desc':
@@ -126,6 +139,28 @@ export class TracksPageComponent implements OnDestroy {
   constructor() {
     this.load();
     this.loadFavorites();
+
+    // Compteurs d'écoute : chargés au début, puis à chaque nouvelle écoute enregistrée
+    effect(() => {
+      this.history.version();
+      untracked(() => this.loadPlayCounts());
+    });
+  }
+
+  loadPlayCounts(): void {
+    this.history.counts().subscribe({
+      next: (counts) => this.playCounts.set(counts),
+      error: (error) => console.error("[TracksPage] Compteurs d'écoute indisponibles", error),
+    });
+  }
+
+  /** Texte « 3 écoutes » affiché sous le titre (vide si la piste n'a jamais été écoutée). */
+  playCountLabel(track: Track): string {
+    const count = this.playCounts()[track.id] ?? 0;
+    if (count === 0) {
+      return '';
+    }
+    return count === 1 ? '1 écoute' : `${count} écoutes`;
   }
 
   // Charge la liste des favoris depuis le serveur

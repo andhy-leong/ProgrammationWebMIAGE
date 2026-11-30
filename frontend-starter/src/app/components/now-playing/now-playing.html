@@ -90,6 +90,31 @@
             <app-icon name="queue" /> File d'attente
           </button>
         </div>
+
+        <!-- Fondu enchaîné : la fin d'un morceau se mélange avec le début du suivant -->
+        <div class="crossfade" [class.on]="player.crossfadeEnabled()">
+          <label class="switch">
+            <input type="checkbox" role="switch" [checked]="player.crossfadeEnabled()" (change)="onCrossfadeToggle($event)" />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span>Fondu enchaîné</span>
+          </label>
+
+          @if (player.crossfadeEnabled()) {
+            <div class="crossfade-duration">
+              <input type="range" class="am-slider light"
+                [min]="crossfadeMin" [max]="crossfadeMax" step="1"
+                [value]="player.crossfadeSeconds()"
+                [style.--progress]="crossfadePercent() + '%'"
+                (input)="onCrossfadeSeconds($event)"
+                aria-label="Durée du fondu enchaîné en secondes" />
+              <span class="crossfade-value">{{ player.crossfadeSeconds() }} s</span>
+            </div>
+          }
+
+          @if (player.crossfading()) {
+            <small class="crossfade-live" aria-live="polite">Transition en cours…</small>
+          }
+        </div>
       </section>
 
       <!-- Colonne de droite : la file d'attente -->

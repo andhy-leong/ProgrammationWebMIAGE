@@ -200,6 +200,18 @@
 }
 .btn-queue-action:hover:not(:disabled) { color: var(--am-accent); background: var(--am-accent-soft); }
 
+/* Pastille « 3 écoutes » à côté du titre */
+.play-count {
+  margin-left: 0.45rem;
+  padding: 0.05rem 0.45rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  vertical-align: 1px;
+  color: var(--am-text-2);
+  background: var(--am-surface-3);
+  border-radius: 999px;
+}
+
 /* Morceau en cours de lecture : titre en rouge */
 .track.is-playing { background: rgba(255, 255, 255, 0.06); }
 .track.is-playing .track-details b { color: var(--am-accent); }

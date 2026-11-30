@@ -199,6 +199,76 @@
 .btn-queue.on,
 .btn-queue.on:hover:not(:disabled) { color: #111; background: white; }
 
+/* ---------- Fondu enchaîné ---------- */
+.crossfade {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.85rem 1rem;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: var(--am-radius);
+}
+
+/* Interrupteur façon iOS (vert quand il est activé) */
+.switch {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: white;
+  cursor: pointer;
+}
+.switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.switch-track {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 26px;
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  transition: background 0.2s;
+}
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s;
+}
+.switch input:checked + .switch-track { background: var(--am-success); }
+.switch input:checked + .switch-track::after { transform: translateX(18px); }
+.switch input:focus-visible + .switch-track { outline: 2px solid white; outline-offset: 2px; }
+
+.crossfade-duration {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.crossfade-duration .am-slider { flex: 1; }
+
+.crossfade-value {
+  min-width: 2.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: white;
+}
+
+.crossfade-live { color: rgba(255, 255, 255, 0.75); }
+
 /* ---------- Colonne file d'attente ---------- */
 .queue-col {
   width: 100%;

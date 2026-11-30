@@ -89,6 +89,7 @@
             <span>Trier par</span>
             <select [value]="sortBy()" (change)="setSort($event)" aria-label="Trier les morceaux">
               <option value="date-desc">Date (récentes)</option>
+              <option value="plays-desc">Les plus écoutés</option>
               <option value="date-asc">Date (anciennes)</option>
               <option value="title-asc">Nom (A → Z)</option>
               <option value="title-desc">Nom (Z → A)</option>
@@ -140,7 +141,13 @@
               </span>
             </div>
             <div class="track-details">
-              <b [title]="track.title">{{ track.title }}</b>
+              <b [title]="track.title">
+                {{ track.title }}
+                <!-- Petit compteur d'écoutes (affiché seulement si la piste a déjà été écoutée) -->
+                @if (playCountLabel(track); as plays) {
+                  <span class="play-count">{{ plays }}</span>
+                }
+              </b>
               <small [title]="track.originalName">{{ track.originalName }} · {{ track.size | fileSize }} · Ajouté le {{ track.createdAt | date:'dd/MM/yyyy HH:mm' }}</small>
             </div>
           </div>

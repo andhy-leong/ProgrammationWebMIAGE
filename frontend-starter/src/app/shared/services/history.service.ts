@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { map, Observable, tap } from 'rxjs';
 import { HistoryEntry } from '../models/history.model';
 
 /** Appels HTTP de l'historique d'écoute (voir API_CONTRACT.md, section « Historique d'écoute »). */
@@ -16,6 +16,13 @@ export class HistoryService {
 
   list(limit = 50): Observable<HistoryEntry[]> {
     return this.http.get<HistoryEntry[]>('/api/history', { params: { limit } });
+  }
+
+  /** Nombre d'écoutes de chaque piste : { "<trackId>": 3, … } (une piste absente = 0 écoute). */
+  counts(): Observable<Record<string, number>> {
+    return this.http
+      .get<{ counts: Record<string, number> }>('/api/history/counts')
+      .pipe(map((response) => response.counts));
   }
 
   record(trackId: string): Observable<HistoryEntry> {

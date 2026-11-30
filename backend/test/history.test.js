@@ -68,11 +68,13 @@ test("historique : toPublic renvoie l'écoute avec la piste au format public", (
 
 // ---------- HTTP (avant la base) ----------
 
-test("historique : les trois routes exigent un token", async () => {
+test("historique : toutes les routes exigent un token", async () => {
   for (const method of ["GET", "POST", "DELETE"]) {
     const response = await fetch(base + "/api/history", { method });
     assert.equal(response.status, 401, method);
   }
+  const counts = await fetch(base + "/api/history/counts");
+  assert.equal(counts.status, 401, "GET /counts");
 });
 
 test("historique : POST refuse un trackId invalide (400)", async () => {
