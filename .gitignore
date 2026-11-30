@@ -18,6 +18,8 @@ backend/data/uploads/*
 # Environnement et secrets
 .env
 .env*.local
+*.env
+*credentials*
 
 # Logs
 *.log
