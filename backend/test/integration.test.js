@@ -215,6 +215,31 @@ test("activité : paginée, plus récentes d'abord, publiques et « amis » seul
   assert.equal((await call("GET", "/api/friends/activity?before=hier", bob.token)).status, 400);
 });
 
+test("musiques : un fichier envoyé se relit à l'identique (mix enregistré en WAV)", async () => {
+  const ada = await register("Ada");
+  // Petit WAV : en-tête de 44 octets + 4 octets de données
+  const wav = Buffer.alloc(48);
+  wav.write("RIFF", 0);
+  wav.write("WAVE", 8);
+  const body = new FormData();
+  body.append("audio", new Blob([wav], { type: "audio/wav" }), "mix.wav");
+  body.append("title", "Mix A + B");
+  const headers = { Authorization: `Bearer ${ada.token}` };
+
+  const created = await fetch(`${base}/api/tracks`, { method: "POST", headers, body });
+  assert.equal(created.status, 201);
+  const track = await created.json();
+  assert.equal(track.title, "Mix A + B");
+
+  // Régression : le dossier du projet commence par un point (".....MASTER") ;
+  // sans l'option `root` de sendFile, Express le prenait pour un fichier caché (404)
+  const audio = await fetch(`${base}/api/tracks/${track.id}/audio`, { headers });
+  assert.equal(audio.status, 200);
+  assert.deepEqual(Buffer.from(await audio.arrayBuffer()), wav);
+
+  assert.equal((await fetch(`${base}/api/tracks/${track.id}`, { method: "DELETE", headers })).status, 204);
+});
+
 test("suppression de compte : créations et relations d'amitié supprimées", async () => {
   const ada = await register("Ada");
   const bob = await register("Bob");

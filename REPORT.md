@@ -106,6 +106,21 @@ Points notables :
   - l'interrupteur « pleine page quand je joue » est masqué sur le hub, où il n'y a pas de piano (nouvelle entrée `showImmersiveSwitch` du visualiseur).
 - Les tests d'intégration n'ont pas révélé de nouveau bug. Ils confirment la suppression en cascade ajoutée à l'étape 4 : les créations et les relations disparaissent avec le compte.
 
+### Bonus : mixeur de deux musiques (page `/mix`)
+
+Demande : mixer deux musiques avec beaucoup d'options, dont retirer les basses. C'était faisable sans changer l'API, avec l'API **Web Audio** du navigateur ; le mix enregistré devient une nouvelle musique via la route d'upload existante (`POST /api/tracks`).
+
+- **Deux platines A et B** ; chacune suit la chaîne : source (vitesse) → basses (250 Hz) → médiums (1 kHz) → aigus (4 kHz) → filtre → fondus → volume → crossfader → sortie.
+  - Égaliseur 3 bandes de −24 à +12 dB, avec un bouton **« Retirer »** par bande (*kill* à −40 dB) : retirer les basses, les médiums ou les aigus.
+  - Filtre de DJ à un seul curseur : à gauche passe-bas (son étouffé, 20 kHz → 200 Hz), à droite passe-haut (son aminci, 20 Hz → 5 kHz), échelle logarithmique.
+  - Volume (0 à 150 %), vitesse (×0,5 à ×2, qui change aussi la hauteur), point de départ dans la piste, moment d'entrée dans le mix, fondus d'entrée et de sortie.
+- **Crossfader** A ↔ B « à puissance constante » (au centre, chaque piste à 0,707 : le volume perçu ne baisse pas).
+- Raccourcis : **« Superposer A et B »** (les deux en même temps) et **« Enchaîner B après A »** (B entre 5 s avant la fin de A, avec un fondu enchaîné).
+- **Écoute en direct** branchée sur le visualiseur Butterchurn ; volume, égaliseur, filtre, vitesse et crossfader changent pendant la lecture (lissés pour éviter les « clics »), les autres réglages à l'écoute suivante.
+- **Enregistrement** : le mix est recalculé dans un `OfflineAudioContext` (plus rapide que le temps réel), encodé en **WAV 16 bits stéréo**, puis envoyé avec son titre (« Mix A + B » proposé). L'API limite les fichiers à 25 Mo : la qualité baisse si besoin (44,1 → 32 → 22,05 kHz) et, au-delà d'environ 4 min 45, le mix est coupé (la page le signale avant).
+- Fichiers : calculs purs dans `shared/utils/track-mix.ts` (gain des bandes, crossfader, filtre, ligne de temps, fondus, enchaînement, qualité d'export, encodeur WAV) ; graphe audio dans `shared/services/track-mixer.service.ts` ; page `components/track-mixer-page/` (Reactive Forms, signals, chargée à la demande, 7,5 Ko compressés) ; `VisualizerService.audioOutput()` partage le contexte audio.
+- **Bug trouvé et corrigé** (existait avant) : `GET /api/tracks/:id/audio` et `/cover` répondaient **404** sur cette machine. Le dossier du projet s'appelle `.....................MASTER` : il commence par un point, et `res.sendFile` le prenait pour un fichier caché. Correction : `res.sendFile(nom, { root: UPLOADS })`, qui ne contrôle que le nom du fichier (et bloque toujours `../`). Aucune musique ne pouvait être relue avant ce correctif, ni dans le lecteur ni dans le mixeur.
+
 ### Backend (Express + Mongoose)
 
 - Modèle `models/Creation.js` (propriétaire, titre, visibilité, pad, durée, effet de départ, événements, miniature).
@@ -122,7 +137,7 @@ Points notables :
 
 ## 4. Tests
 
-### Backend — `npm test` (dans `backend/`) : **42 / 42**
+### Backend — `npm test` (dans `backend/`) : **43 / 43**
 
 7 tests existants + 21 nouveaux (`test/creations.test.js`, dont 2 pour l'étape 2 : validation de `remixOf` et schéma ; 6 pour l'étape 3 : visibilités, paramètres de recherche dont `q` objet ou tableau, échappement de la recherche, forme publiée dans le hub sans pad ni e-mail, 400 sur visibilité ou `limit` invalides, 404 sur identifiant invalide ; les 3 nouvelles routes exigent un JWT).
 
@@ -137,9 +152,11 @@ Points notables :
 - activité paginée, publiques et « amis » seulement, `before` invalide (400) ;
 - suppression de compte : créations et relations supprimées, plus rien chez l'ancien ami.
 
-### Frontend — `npm test` (dans `frontend-starter/`) : **61 / 61**
+*(mixeur)* + 1 test : un WAV envoyé se relit à l'identique (200, mêmes octets) puis se supprime. Il échoue sans le correctif `sendFile` (vérifié) et passe avec.
 
-4 tests existants + 57 nouveaux :
+### Frontend — `npm test` (dans `frontend-starter/`) : **79 / 79**
+
+4 tests existants + 75 nouveaux :
 
 - `recorder.service.spec.ts` (6) : rien n'est enregistré avant `start()`, horodatage et durée des notes, fermeture des notes encore enfoncées, tri chronologique, limite de 10 min, durée minimale de 1 ms.
 - `performance-player.service.spec.ts` (4) : effet de départ, événements rejoués à leur instant, `stop()`, une nouvelle lecture remplace la précédente.
@@ -151,6 +168,8 @@ Points notables :
 - *(étape 4)* `friend.service.spec.ts` (3) : routes et méthodes HTTP des amis, dont *(étape 5)* `activity(before)`.
 - *(étape 4)* `friends-panel.spec.ts` (7) : chargement, e-mail invalide non envoyé, invitation croisée acceptée, acceptation triée par nom, refus/annulation sans confirmation, retrait d'un ami avec confirmation, message d'erreur de l'API.
 - *(étape 4)* `visibility.spec.ts` (2) : cycle privée → amis → publique → privée, icônes distinctes.
+- *(mixeur)* `track-mix.spec.ts` (9) : bande coupée et gains bornés, crossfader (extrémités, puissance constante au centre), filtre (passe-bas/passe-haut), ligne de temps (départ, entrée, vitesse), durée du mix, fondus (réduits s'ils dépassent la piste), enchaînement, choix de la qualité d'export sous 24 Mo, encodeur WAV (en-tête, entrelacement, écrêtage).
+- *(mixeur)* `track-mixer-page.spec.ts` (9) : toutes les pages de musiques chargées, décodage des deux pistes avec durée et titre proposé, décodage obsolète ignoré, musique illisible, « retirer les basses » et crossfader appliqués en direct, bornes des réglages, enchaîner/superposer, écoute/arrêt, enregistrement en WAV avec progression, refus sans pistes ou sans titre, erreur de calcul.
 
 ### Build et vérification manuelle
 
@@ -171,6 +190,7 @@ Points notables :
   - *(étape 4)* bouton de visibilité : 🔒 → 👥 (`friends`, absente du hub public) → 🌍 (`public`, présente) → 🔒 (`private`, absente), avec le message correspondant ;
   - *(étape 4)* bug trouvé et corrigé : le formulaire d'invitation n'était pas relié à un `FormGroup`, et l'envoi rechargeait la page.
   - Le parcours complet entre deux comptes n'a pas été fait à la main (il aurait fallu créer un second compte dans la base Atlas partagée) : il est couvert par les tests d'intégration de l'étape 5, sur une base en mémoire.
+  - *(mixeur)* le compte de démonstration n'ayant pas de musique, deux sons de test de 4 s ont été générés et envoyés (A : basse 60 Hz + aigu 2 kHz ; B : La 440 Hz), **puis supprimés avec le mix** à la fin (fichiers compris). Choix des deux pistes → décodage, « Durée : 0:04 », titre « Mix … + … » ; « Retirer les basses » sur A ; B entrée à 2 s → « Durée du mix : 0:06 » ; écoute : compteur qui avance, crossfader en direct, arrêt automatique à la fin ; « Enregistrer » → message de succès. **Analyse du fichier enregistré** (relu depuis l'API) : WAV 44,1 kHz de 6 s ; de 0 à 2 s, 60 Hz à 0,001 (basses retirées : −40 dB) et 2 kHz à 0,091 (= 0,3 × 0,31, crossfader vers B) ; de 4 à 6 s, 440 Hz à 0,285 (= 0,3 × 0,95). Le mix correspond exactement aux réglages.
   - *(étape 5)* `/hub` : `→` sur l'onglet Public sélectionne Amis et y place le focus (`tabindex` 0/-1 échangés) ; interrupteur pleine page absent du hub, toujours présent sur la page des musiques ; `aria-busy="false"` une fois chargé. « Voir plus » n'apparaît pas avec les quelques créations de démonstration (moins de 24) : son fonctionnement est vérifié par les tests.
 
 ## 5. Environnement et points d'attention
@@ -183,6 +203,6 @@ Points notables :
 
 ## 6. Bilan
 
-Les 5 étapes prévues sont réalisées : performances enregistrables dans 8 pads, mix par superposition, hub public avec recherche et remix, amis avec partage et arrêt du partage, pagination et accessibilité. Backend **42 / 42**, frontend **61 / 61**, build réussi.
+Les 5 étapes prévues sont réalisées : performances enregistrables dans 8 pads, mix par superposition, hub public avec recherche et remix, amis avec partage et arrêt du partage, pagination et accessibilité. En bonus, un mixeur de deux musiques (égaliseur avec retrait des basses, filtre, vitesse, fondus, crossfader, enregistrement en WAV). Backend **43 / 43**, frontend **79 / 79**, build réussi.
 
 Pistes possibles : likes ou commentaires sur le hub, notifications d'invitation, recherche par auteur, mise à jour des dépendances signalées par `npm audit`, et retrait de `atlas-credentials.env` du dépôt.

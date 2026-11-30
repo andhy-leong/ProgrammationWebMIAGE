@@ -17,5 +17,11 @@ export const routes: Routes = [
     loadComponent: () => import('./components/hub-page/hub-page').then((m) => m.HubPageComponent),
     canActivate: [authGuard],
   },
+  // Mixeur de deux musiques : chargé seulement quand on l'ouvre
+  {
+    path: 'mix',
+    loadComponent: () => import('./components/track-mixer-page/track-mixer-page').then((m) => m.TrackMixerPageComponent),
+    canActivate: [authGuard],
+  },
   { path: '**', redirectTo: 'tracks' },
 ];

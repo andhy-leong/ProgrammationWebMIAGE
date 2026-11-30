@@ -1,0 +1,159 @@
+<section class="card mixer-page">
+  <h1>🎛 Mixer deux musiques</h1>
+  <p class="mixer-intro">
+    Choisis une musique sur chaque platine, règle le son, écoute le résultat en direct puis enregistre le mix dans tes
+    musiques.
+  </p>
+
+  <app-butterchurn-visualizer [showImmersiveSwitch]="false" />
+
+  @if (tracksLoading()) {
+  <p aria-live="polite">⏳ Chargement de tes musiques…</p>
+  } @else if (tracksError(); as message) {
+  <p class="field-error" role="alert">
+    {{ message }} <button type="button" class="btn-secondary" (click)="loadTracks()">Réessayer</button>
+  </p>
+  } @else if (tracks().length === 0) {
+  <p>Ajoute d'abord des musiques depuis la page « Backing tracks » pour pouvoir les mixer.</p>
+  }
+
+  <div class="decks">
+    @for (index of deckIndexes; track index) { @let deck = decks()[index]; @let settings = deckSettings[index]();
+    <fieldset class="deck" [formGroup]="deckForms[index]" [attr.aria-busy]="deck.loading">
+      <legend>Platine {{ deckNames[index] }}</legend>
+
+      <label class="deck-track">
+        <span>Musique</span>
+        <select [formControl]="trackControls[index]" [attr.aria-label]="'Musique de la platine ' + deckNames[index]">
+          <option [ngValue]="null">Choisir…</option>
+          @for (track of tracks(); track track.id) {
+          <option [ngValue]="track.id">{{ track.title }}</option>
+          }
+        </select>
+      </label>
+      @if (deck.loading) {
+      <small aria-live="polite">⏳ Décodage de la musique…</small>
+      } @else if (deck.error) {
+      <small class="field-error" role="alert">{{ deck.error }}</small>
+      } @else if (deck.buffer) {
+      <small>Durée : {{ formatTime(deck.buffer.duration) }}</small>
+      }
+
+      <div class="deck-section">
+        <h2>Égaliseur</h2>
+        @for (band of bands; track band.key) {
+        <div class="eq-row">
+          <label>
+            <span>{{ band.label }} : {{ settings[band.kill] ? 'coupées' : settings[band.key] + ' dB' }}</span>
+            <input type="range" [formControlName]="band.key" [min]="eqMin" [max]="eqMax" step="1" />
+          </label>
+          <button
+            type="button"
+            class="kill"
+            [class.on]="settings[band.kill]"
+            [attr.aria-pressed]="settings[band.kill]"
+            (click)="toggleKill(index, band.kill)"
+          >
+            {{ settings[band.kill] ? '🔈 Remettre' : '🔇 Retirer' }}
+            <span class="visually-hidden">les {{ band.name }}</span>
+          </button>
+        </div>
+        }
+        <label>
+          <span>Filtre : {{ filterLabel(index) }}</span>
+          <input type="range" formControlName="filter" min="-100" max="100" step="5" aria-describedby="filter-help" />
+        </label>
+      </div>
+
+      <div class="deck-section">
+        <h2>Lecture</h2>
+        <label>
+          <span>Volume : {{ (settings.volume * 100).toFixed(0) }} %</span>
+          <input type="range" formControlName="volume" min="0" max="1.5" step="0.05" />
+        </label>
+        <label>
+          <span>Vitesse : ×{{ settings.speed.toFixed(2) }} <small>(change aussi la hauteur)</small></span>
+          <input type="range" formControlName="speed" min="0.5" max="2" step="0.05" />
+        </label>
+        <div class="deck-numbers">
+          <label>
+            <span>Commencer la piste à (s)</span>
+            <input type="number" formControlName="trimStart" min="0" step="1" />
+          </label>
+          <label>
+            <span>Entrée dans le mix à (s)</span>
+            <input type="number" formControlName="delay" min="0" step="1" />
+          </label>
+          <label>
+            <span>Fondu d'entrée (s)</span>
+            <input type="number" formControlName="fadeIn" min="0" step="1" />
+          </label>
+          <label>
+            <span>Fondu de sortie (s)</span>
+            <input type="number" formControlName="fadeOut" min="0" step="1" />
+          </label>
+        </div>
+      </div>
+
+      <button type="button" class="btn-secondary" (click)="resetDeck(index)">↺ Réglages par défaut</button>
+    </fieldset>
+    }
+  </div>
+
+  <p id="filter-help" class="mixer-hint">
+    Filtre : vers la gauche le son est étouffé (aigus retirés), vers la droite il est aminci (basses retirées). Les
+    points de départ et les fondus sont pris en compte à la prochaine écoute ; le reste change en direct.
+  </p>
+
+  <div class="mix-controls">
+    <label class="crossfader">
+      <span>Crossfader : A ◀ ▶ B</span>
+      <input
+        type="range"
+        [formControl]="crossfader"
+        min="-100"
+        max="100"
+        step="5"
+        aria-label="Crossfader entre la platine A et la platine B"
+      />
+    </label>
+
+    <div class="mix-buttons">
+      <button type="button" class="btn-secondary" (click)="superpose()" [disabled]="!anyLoaded()">
+        ⇉ Superposer A et B
+      </button>
+      <button type="button" class="btn-secondary" (click)="chain()" [disabled]="!decks()[0].buffer">
+        ⏭ Enchaîner B après A
+      </button>
+      <button type="button" (click)="togglePlay()" [disabled]="!anyLoaded() || saving()">
+        {{ mixer.playing() ? '⏹ Arrêter' : '▶ Écouter le mix' }}
+      </button>
+    </div>
+
+    @if (anyLoaded()) {
+    <p class="mix-status" aria-live="polite">
+      @if (mixer.playing()) { {{ formatTime(mixer.elapsed()) }} / } Durée du mix : {{ formatTime(duration()) }} @if
+      (plan().truncated) { ·
+      <strong>trop long : l'enregistrement sera coupé à {{ formatTime(plan().duration) }}</strong>
+      } @else if (plan().sampleRate < 44100) { · enregistré en qualité réduite ({{ plan().sampleRate / 1000 }} kHz) pour
+      rester sous 25 Mo }
+    </p>
+    }
+  </div>
+
+  <form class="mix-save" [formGroup]="saveForm" (ngSubmit)="save()">
+    <label>
+      <span>Titre du mix</span>
+      <input type="text" [formControl]="title" [maxlength]="titleMaxLength" placeholder="Mon mix" />
+    </label>
+    <button type="submit" [disabled]="!ready() || saving()">
+      @if (saving()) { ⏳ {{ uploadProgress() > 0 ? 'Envoi ' + uploadProgress() + ' %' : 'Calcul du mix…' }} } @else {
+      💾 Enregistrer dans mes musiques }
+    </button>
+    @if (!ready()) {
+    <small>Choisis une musique sur chacune des deux platines pour enregistrer le mix.</small>
+    } @else if (title.touched && title.invalid) {
+    <small class="field-error" role="alert">Le titre est obligatoire ({{ titleMaxLength }} caractères maximum).</small>
+    }
+  </form>
+</section>

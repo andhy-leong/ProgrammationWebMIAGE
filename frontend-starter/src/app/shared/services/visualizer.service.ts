@@ -179,6 +179,16 @@ export class VisualizerService {
     console.debug('[Visualizer] Lecteur audio relié au visualiseur');
   }
 
+  /**
+   * Contexte audio partagé et nœud d'entrée : ce qui y est branché sort sur les
+   * haut-parleurs et anime le visualiseur (utilisé par le mixeur de musiques).
+   */
+  audioOutput(): { context: AudioContext; input: GainNode } {
+    const graph = this.ensureAudioGraph();
+    void graph.context.resume();
+    return graph;
+  }
+
   /** Joue une note (son du piano), analysée par Butterchurn et transmise à l'enregistreur. */
   noteOn(id: string, note: string, frequency: number): void {
     const { context, input } = this.ensureAudioGraph();

@@ -1,0 +1,98 @@
+:host { display: block; }
+
+.mixer-intro,
+.mixer-hint { color: #3f524c; }
+
+.decks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.deck {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.9rem;
+  background: #f3f7f5;
+  border: 1px solid #b8cbc5;
+  border-radius: 12px;
+}
+
+.deck legend { padding: 0 0.4rem; font-weight: 700; font-size: 1.1rem; }
+
+.deck label,
+.mix-save label,
+.crossfader { display: grid; gap: 0.25rem; margin: 0; min-width: 0; }
+
+.deck select,
+.deck input[type='number'],
+.mix-save input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem;
+}
+
+.deck input[type='range'],
+.crossfader input { width: 100%; accent-color: #1d755e; }
+
+.deck-section { display: grid; gap: 0.5rem; }
+.deck-section h2 { margin: 0.4rem 0 0; font-size: 1rem; }
+
+.eq-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+/* Bouton « kill » : rouge quand la bande est coupée */
+.kill { padding: 0.45rem 0.6rem; color: #1d755e; background: white; border: 2px solid #1d755e; }
+.kill.on { color: white; background: #a33a2b; border-color: #a33a2b; }
+
+.deck-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.mix-controls {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 0.9rem;
+  border: 1px solid #b8cbc5;
+  border-radius: 12px;
+}
+
+.mix-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.mix-status { margin: 0; }
+
+.mix-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.mix-save label { flex: 1 1 260px; }
+.mix-save small { flex-basis: 100%; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .deck-numbers { grid-template-columns: 1fr; }
+}
+
+.btn-secondary { color: #17312a; background: #e1ebe7; }
+.field-error { color: #b3261e; }

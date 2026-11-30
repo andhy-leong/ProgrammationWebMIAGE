@@ -515,10 +515,12 @@ export function createApp() {
         return res.status(404).json({ message: "Piste inconnue" });
       }
 
-      const audioPath = path.join(UPLOADS, track.storedName);
       res.type(track.mimeType);
+      // `root` : seul le nom du fichier est contrôlé, pas tout le chemin. Sans lui,
+      // un dossier parent commençant par un point (ex. ".....MASTER") est pris pour
+      // un fichier caché et l'envoi échoue en 404.
       // Ce callback permet de loguer le succès ou l'erreur du transfert.
-      res.sendFile(audioPath, (error) => {
+      res.sendFile(track.storedName, { root: UPLOADS }, (error) => {
         if (error) {
           console.error(`[tracks] Erreur d'envoi audio ${track.id}`, error);
           if (!res.headersSent) next(error);
@@ -544,8 +546,8 @@ export function createApp() {
         return res.status(404).json({ message: "Couverture introuvable" });
       }
 
-      const coverPath = path.join(UPLOADS, track.coverStoredName);
-      res.sendFile(coverPath, (error) => {
+      // Même raison que pour l'audio : `root` évite le faux « fichier caché »
+      res.sendFile(track.coverStoredName, { root: UPLOADS }, (error) => {
         if (error) {
           console.error(`[tracks] Erreur d'envoi de la couverture ${track.id}`, error);
           if (!res.headersSent) next(error);
