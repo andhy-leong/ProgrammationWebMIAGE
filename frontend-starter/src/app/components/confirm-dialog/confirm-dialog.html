@@ -1,0 +1,12 @@
+<!-- Le rôle « alertdialog » et les liens vers le titre / message sont posés par ConfirmService -->
+<div class="dialog">
+  <h2 id="confirm-title">{{ data.title }}</h2>
+  <p id="confirm-message">{{ data.message }}</p>
+
+  <div class="actions">
+    <button #cancelButton type="button" class="btn-cancel" (click)="cancel()">Annuler</button>
+    <button type="button" class="btn-confirm" [class.destructive]="data.destructive" (click)="confirm()">
+      {{ data.confirmText }}
+    </button>
+  </div>
+</div>

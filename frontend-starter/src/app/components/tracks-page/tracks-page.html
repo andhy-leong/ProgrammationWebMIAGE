@@ -141,72 +141,41 @@
               </span>
             </div>
             <div class="track-details">
-              <b [title]="track.title">
-                {{ track.title }}
-                <!-- Petit compteur d'écoutes (affiché seulement si la piste a déjà été écoutée) -->
-                @if (playCountLabel(track); as plays) {
-                  <span class="play-count">{{ plays }}</span>
-                }
-              </b>
+              @if (editingTrackId() === track.id) {
+                <!-- Renommage dans la liste : Entrée = enregistrer, Échap = annuler, clic ailleurs = enregistrer -->
+                <input
+                  #renameInput
+                  class="rename-input"
+                  [value]="track.title"
+                  (keydown.enter)="saveRename(track, renameInput.value)"
+                  (keydown.escape)="cancelRename(); $event.stopPropagation()"
+                  (blur)="saveRename(track, renameInput.value)"
+                  [attr.aria-label]="'Nouveau titre pour ' + track.title" />
+              } @else {
+                <!-- Double-clic sur le titre pour le modifier -->
+                <b
+                  [title]="track.title + ' (double-clic pour renommer)'"
+                  [class.saving]="renamingTrackId() === track.id"
+                  (dblclick)="startRename(track)">
+                  {{ track.title }}
+                  <!-- Petit compteur d'écoutes (affiché seulement si la piste a déjà été écoutée) -->
+                  @if (playCountLabel(track); as plays) {
+                    <span class="play-count">{{ plays }}</span>
+                  }
+                </b>
+              }
               <small [title]="track.originalName">{{ track.originalName }} · {{ track.size | fileSize }} · Ajouté le {{ track.createdAt | date:'dd/MM/yyyy HH:mm' }}</small>
             </div>
           </div>
           <div class="track-actions">
-            <!-- Étoile pleine ★ si la piste est en favoris, vide ☆ sinon -->
+            <!-- Étoile pleine si la piste est en favoris, vide sinon -->
             <button
               type="button"
               class="btn-favorite"
               (click)="toggleFavorite(track)"
               [attr.aria-label]="track.isFavorite ? 'Retirer ' + track.title + ' des favoris' : 'Ajouter ' + track.title + ' aux favoris'"
               [title]="track.isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'">
-              {{ track.isFavorite ? '★' : '☆' }}
-            </button>
-            <button
-              type="button"
-              class="btn-cover-action"
-              (click)="coverFileInput.click()"
-              [disabled]="updatingCoverTrackId() === track.id || deletingTrackId() === track.id"
-              [title]="track.hasCover ? 'Modifier l’image personnalisée' : 'Ajouter une image personnalisée'">
-              {{ updatingCoverTrackId() === track.id ? '⏳' : (track.hasCover ? '🖼️ Modifier' : '🖼️ Ajouter image') }}
-            </button>
-            @if (track.hasCover) {
-              <button
-                type="button"
-                class="btn-remove-cover"
-                (click)="removeCoverForTrack(track, $event)"
-                [disabled]="updatingCoverTrackId() === track.id || deletingTrackId() === track.id"
-                [attr.aria-label]="'Supprimer l’image de ' + track.title"
-                title="Supprimer la pochette personnalisée et rétablir l’image par défaut">
-                ✕ Retirer image
-              </button>
-            }
-            <button
-              type="button"
-              class="btn-cover-action"
-              (click)="renameTrack(track)"
-              [disabled]="renamingTrackId() === track.id || deletingTrackId() === track.id"
-              [attr.aria-label]="'Renommer ' + track.title"
-              title="Renommer le titre">
-              {{ renamingTrackId() === track.id ? '⏳' : '✏️ Renommer' }}
-            </button>
-            <!-- File d'attente : passer juste après le morceau en cours, ou à la fin -->
-            <button
-              type="button"
-              class="btn-queue-action"
-              (click)="queueNext(track)"
-              [disabled]="deletingTrackId() === track.id"
-              [attr.aria-label]="'Lire ' + track.title + ' ensuite'"
-              title="Lire ensuite">
-              <app-icon name="playNext" />
-            </button>
-            <button
-              type="button"
-              class="btn-queue-action"
-              (click)="queueLast(track)"
-              [disabled]="deletingTrackId() === track.id"
-              [attr.aria-label]="'Ajouter ' + track.title + ' à la file d\'attente'"
-              title="Ajouter à la file d'attente">
-              <app-icon name="addToQueue" />
+              <app-icon [name]="track.isFavorite ? 'star' : 'starOutline'" />
             </button>
             <button
               type="button"
@@ -216,13 +185,20 @@
               [attr.aria-label]="'Lire ' + track.title">
               <app-icon name="play" />
             </button>
+            <!-- Bouton ⋯ : ouvre le menu avec toutes les autres actions -->
             <button
               type="button"
-              class="btn-delete"
-              (click)="deleteTrack(track)"
-              [disabled]="deletingTrackId() === track.id || loading()"
-              [attr.aria-label]="'Supprimer ' + track.title">
-              {{ deletingTrackId() === track.id ? '…' : '🗑' }}
+              class="btn-more"
+              [cdkMenuTriggerFor]="trackMenu"
+              [cdkMenuTriggerData]="{ $implicit: track, coverInput: coverFileInput }"
+              [disabled]="deletingTrackId() === track.id"
+              [attr.aria-label]="'Plus d\'actions pour ' + track.title"
+              title="Plus d'actions">
+              @if (updatingCoverTrackId() === track.id || deletingTrackId() === track.id) {
+                <span class="mini-spinner" aria-hidden="true"></span>
+              } @else {
+                <app-icon name="more" />
+              }
             </button>
           </div>
         </div>
@@ -242,6 +218,43 @@
         (page)="onPageChange($event)"
         aria-label="Pagination des pistes">
       </mat-paginator>
+
+      <!--
+        Menu « ⋯ » d'un morceau (Angular CDK Menu).
+        Il est écrit une seule fois ici ; chaque bouton ⋯ lui passe son morceau (let-track)
+        et le champ caché qui sert à choisir une pochette (coverInput).
+        cdkMenuItemTriggered = clic ou Entrée sur l'élément (le menu se ferme tout seul ensuite).
+      -->
+      <ng-template #trackMenu let-track let-coverInput="coverInput">
+        <div class="am-menu" cdkMenu>
+          <button type="button" class="am-menu-item" cdkMenuItem (cdkMenuItemTriggered)="queueNext(track)">
+            <app-icon name="playNext" /> Lire ensuite
+          </button>
+          <button type="button" class="am-menu-item" cdkMenuItem (cdkMenuItemTriggered)="queueLast(track)">
+            <app-icon name="addToQueue" /> Ajouter à la file d'attente
+          </button>
+
+          <div class="am-menu-separator" role="separator"></div>
+
+          <button type="button" class="am-menu-item" cdkMenuItem (cdkMenuItemTriggered)="startRename(track)">
+            <app-icon name="edit" /> Renommer
+          </button>
+          <button type="button" class="am-menu-item" cdkMenuItem (cdkMenuItemTriggered)="coverInput.click()">
+            <app-icon name="image" /> {{ track.hasCover ? 'Changer la pochette' : 'Ajouter une pochette' }}
+          </button>
+          @if (track.hasCover) {
+            <button type="button" class="am-menu-item" cdkMenuItem (cdkMenuItemTriggered)="removeCoverForTrack(track)">
+              <app-icon name="close" /> Retirer la pochette
+            </button>
+          }
+
+          <div class="am-menu-separator" role="separator"></div>
+
+          <button type="button" class="am-menu-item danger" cdkMenuItem (cdkMenuItemTriggered)="deleteTrack(track)">
+            <app-icon name="trash" /> Supprimer de la bibliothèque
+          </button>
+        </div>
+      </ng-template>
     </article>
   </div>
 
@@ -287,24 +300,36 @@
             (click)="toggleFavorite(track)"
             [attr.aria-label]="'Retirer ' + track.title + ' des favoris'"
             title="Retirer des favoris">
-            ★
-          </button>
-          <button type="button" class="btn-queue-action" (click)="queueNext(track)"
-            [attr.aria-label]="'Lire ' + track.title + ' ensuite'" title="Lire ensuite">
-            <app-icon name="playNext" />
-          </button>
-          <button type="button" class="btn-queue-action" (click)="queueLast(track)"
-            [attr.aria-label]="'Ajouter ' + track.title + ' à la file d\'attente'" title="Ajouter à la file d'attente">
-            <app-icon name="addToQueue" />
+            <app-icon name="star" />
           </button>
           <button type="button" class="btn-play" (click)="playOne(track, favorites())" [attr.aria-label]="'Lire ' + track.title">
             <app-icon name="play" />
+          </button>
+          <button type="button" class="btn-more" [cdkMenuTriggerFor]="favoriteMenu" [cdkMenuTriggerData]="{ $implicit: track }"
+            [attr.aria-label]="'Plus d\'actions pour ' + track.title" title="Plus d'actions">
+            <app-icon name="more" />
           </button>
         </div>
       </div>
     } @empty {
       <p class="empty-hint">Aucun favori pour l'instant. Clique sur ☆ à côté d'une piste pour l'ajouter.</p>
     }
+
+    <!-- Menu « ⋯ » d'un favori : la file d'attente (le reste se fait dans « Mes pistes ») -->
+    <ng-template #favoriteMenu let-track>
+      <div class="am-menu" cdkMenu>
+        <button type="button" class="am-menu-item" cdkMenuItem (cdkMenuItemTriggered)="queueNext(track)">
+          <app-icon name="playNext" /> Lire ensuite
+        </button>
+        <button type="button" class="am-menu-item" cdkMenuItem (cdkMenuItemTriggered)="queueLast(track)">
+          <app-icon name="addToQueue" /> Ajouter à la file d'attente
+        </button>
+        <div class="am-menu-separator" role="separator"></div>
+        <button type="button" class="am-menu-item" cdkMenuItem (cdkMenuItemTriggered)="toggleFavorite(track)">
+          <app-icon name="starOutline" /> Retirer des favoris
+        </button>
+      </div>
+    </ng-template>
   </article>
 </section>
 

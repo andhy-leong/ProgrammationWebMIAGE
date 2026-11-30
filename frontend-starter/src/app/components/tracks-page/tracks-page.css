@@ -142,13 +142,12 @@
 /* ---------- Boutons d'une ligne ---------- */
 .track-actions {
   display: flex;
-  /* Les boutons peuvent aller à la ligne entre eux si la carte est étroite */
-  flex: 0 1 auto;
-  flex-wrap: wrap;
+  /* Plus que 3 boutons (★, ▶, ⋯) : ils tiennent toujours sur une ligne */
+  flex-shrink: 0;
   margin-left: auto;
   justify-content: flex-end;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.25rem;
 }
 
 /* Bouton lecture : rond et rouge */
@@ -162,10 +161,7 @@
   border-radius: 50%;
 }
 
-/* Petits boutons « pilule » gris (Modifier image, Renommer…) */
-.btn-cover-action,
-.btn-remove-cover,
-.btn-delete,
+/* Bouton « Effacer » des filtres : petite pilule grise */
 .btn-reset-filters {
   padding: 0.4rem 0.75rem;
   font-size: 0.78rem;
@@ -175,30 +171,50 @@
   background: var(--am-surface-2);
   border-radius: 999px;
 }
-
-.btn-cover-action:hover:not(:disabled),
 .btn-reset-filters:hover:not(:disabled) { background: var(--am-surface-3); }
 
-/* Boutons de suppression : texte rouge */
-.btn-remove-cover,
-.btn-delete { color: var(--am-danger); }
-
-.btn-remove-cover:hover:not(:disabled),
-.btn-delete:hover:not(:disabled) { background: rgba(255, 69, 58, 0.16); }
-
-/* Boutons « Lire ensuite » et « Ajouter à la file » : icônes grises, rouges au survol */
-.btn-queue-action {
+/* Bouton « ⋯ » : rond, gris, qui s'allume au survol et quand son menu est ouvert */
+.btn-more {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  font-size: 1.1rem;
+  font-size: 1.25rem;
   color: var(--am-text-2);
   background: transparent;
   border-radius: 50%;
 }
-.btn-queue-action:hover:not(:disabled) { color: var(--am-accent); background: var(--am-accent-soft); }
+.btn-more:hover:not(:disabled),
+.btn-more[aria-expanded='true'] { color: var(--am-text); background: var(--am-surface-3); }
+
+/* Petit cercle qui tourne à la place du ⋯ pendant un envoi de pochette ou une suppression */
+.mini-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--am-surface-3);
+  border-top-color: var(--am-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Renommage dans la liste ---------- */
+.track-details b { cursor: text; }
+/* Titre en cours d'enregistrement sur le serveur : un peu atténué */
+.track-details b.saving { opacity: 0.5; }
+
+.rename-input {
+  width: 100%;
+  padding: 0.2rem 0.45rem;
+  margin: -0.2rem 0 0.1rem -0.45rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  background: var(--am-surface-2);
+  border: 1px solid var(--am-accent);
+  border-radius: 6px;
+  box-shadow: 0 0 0 3px var(--am-accent-soft);
+}
 
 /* Pastille « 3 écoutes » à côté du titre */
 .play-count {
@@ -221,11 +237,15 @@
 
 /* Étoile des favoris */
 .btn-favorite {
-  padding: 0.3rem 0.5rem;
-  font-size: 1.15rem;
-  line-height: 1;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 1.2rem;
   color: var(--am-accent);
   background: transparent;
+  border-radius: 50%;
 }
 
 .btn-favorite:hover:not(:disabled) { background: var(--am-accent-soft); }

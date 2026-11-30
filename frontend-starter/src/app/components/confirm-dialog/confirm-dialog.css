@@ -1,0 +1,51 @@
+/* Petite carte centrée, comme les alertes de macOS / iOS */
+.dialog {
+  width: min(380px, calc(100vw - 2rem));
+  padding: 1.5rem 1.4rem 1.2rem;
+  text-align: center;
+  color: var(--am-text);
+  background: rgba(44, 44, 46, 0.92);
+  border: 1px solid var(--am-separator);
+  border-radius: 18px;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
+  backdrop-filter: saturate(180%) blur(30px);
+  -webkit-backdrop-filter: saturate(180%) blur(30px);
+  animation: pop 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+
+p {
+  margin: 0 0 1.3rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--am-text-2);
+}
+
+/* Deux boutons côte à côte, de même largeur */
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.actions button {
+  padding: 0.65rem;
+  border-radius: 10px;
+}
+
+.btn-cancel { color: var(--am-text); background: var(--am-surface-3); }
+.btn-cancel:hover:not(:disabled) { background: #48484a; }
+
+.btn-confirm { color: white; background: var(--am-accent); }
+.btn-confirm.destructive { background: var(--am-danger); }
+.btn-confirm.destructive:hover:not(:disabled) { background: #ff6961; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog { animation: none; }
+}

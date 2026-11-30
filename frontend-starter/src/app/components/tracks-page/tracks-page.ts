@@ -1,11 +1,25 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
-import { Component, computed, effect, inject, OnDestroy, signal, untracked } from '@angular/core';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  OnDestroy,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Track } from '../../shared/models/track.model';
 import { FileSizePipe } from '../../shared/pipes/file-size.pipe';
+import { ConfirmService } from '../../shared/services/confirm.service';
 import { HistoryService } from '../../shared/services/history.service';
 import { PlayerService } from '../../shared/services/player.service';
 import { QueueActionsService } from '../../shared/services/queue-actions.service';
@@ -28,6 +42,9 @@ import { PianoComponent } from '../piano/piano';
     CreationPadsComponent,
     IconComponent,
     BulkUploadComponent,
+    CdkMenuTrigger,
+    CdkMenu,
+    CdkMenuItem,
   ],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
@@ -56,8 +73,14 @@ export class TracksPageComponent implements OnDestroy {
   readonly uploadSuccess = signal<string | null>(null);
   readonly uploadError = signal<string | null>(null);
   readonly deletingTrackId = signal<string | null>(null);
-  // Identifiant de la piste en cours de renommage (pour afficher ⏳ sur son bouton)
+  // Identifiant de la piste en cours de renommage côté serveur (titre atténué pendant l'envoi)
   readonly renamingTrackId = signal<string | null>(null);
+  // Identifiant de la piste dont le titre est en train d'être modifié dans la liste (champ affiché)
+  readonly editingTrackId = signal<string | null>(null);
+  // Le champ de saisie du titre (il n'y en a qu'un à la fois)
+  private readonly renameInput = viewChild<ElementRef<HTMLInputElement>>('renameInput');
+  private readonly injector = inject(Injector);
+  private readonly confirmService = inject(ConfirmService);
 
   // Liste des pistes mises en favoris (affichée dans la section « Mes favoris »)
   readonly favorites = signal<Track[]>([]);
@@ -310,10 +333,15 @@ export class TracksPageComponent implements OnDestroy {
     });
   }
 
-  removeCoverForTrack(track: Track, event?: Event): void {
-    event?.stopPropagation();
+  async removeCoverForTrack(track: Track): Promise<void> {
     if (!track.hasCover) return;
-    if (!window.confirm(`Supprimer l'image de couverture personnalisée du morceau « ${track.title} » ? L'image par défaut sera rétablie.`)) {
+    const confirmed = await this.confirmService.ask({
+      title: "Retirer l'image ?",
+      message: `L'image personnalisée de « ${track.title} » sera supprimée et l'image par défaut rétablie.`,
+      confirmText: 'Retirer',
+      destructive: true,
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -431,17 +459,31 @@ export class TracksPageComponent implements OnDestroy {
     });
   }
 
-  renameTrack(track: Track): void {
-    // On ouvre une petite fenêtre qui propose l'ancien titre
-    const newTitle = window.prompt('Nouveau titre :', track.title);
+  // ---------- Renommage directement dans la liste ----------
 
-    // L'utilisateur a cliqué sur « Annuler »
-    if (newTitle === null) {
+  /** Double-clic sur le titre (ou « Renommer » dans le menu ⋯) : le titre devient un champ modifiable. */
+  startRename(track: Track): void {
+    this.editingTrackId.set(track.id);
+    // Une fois le champ affiché, on sélectionne le texte pour pouvoir taper directement le nouveau titre.
+    // setTimeout : si on vient du menu ⋯, on le laisse d'abord se fermer (il remet le focus sur son bouton).
+    afterNextRender(() => setTimeout(() => this.renameInput()?.nativeElement.select()), { injector: this.injector });
+  }
+
+  /** Échap : on abandonne, le titre ne change pas. */
+  cancelRename(): void {
+    this.editingTrackId.set(null);
+  }
+
+  /** Entrée ou clic ailleurs : on enregistre le nouveau titre. */
+  saveRename(track: Track, value: string): void {
+    // Le champ disparaît après Entrée, ce qui peut déclencher aussi « blur » : on n'enregistre qu'une fois
+    if (this.editingTrackId() !== track.id) {
       return;
     }
+    this.editingTrackId.set(null);
 
     // On enlève les espaces au début et à la fin
-    const title = newTitle.trim();
+    const title = value.trim();
 
     if (title === '') {
       this.snackBar.open('Le titre ne peut pas être vide.', 'Fermer', { duration: 3500 });
@@ -478,8 +520,13 @@ export class TracksPageComponent implements OnDestroy {
     });
   }
 
-  deleteTrack(track: Track): void {
-    const confirmed = window.confirm(`Voulez-vous vraiment supprimer le morceau « ${track.title} » ?`);
+  async deleteTrack(track: Track): Promise<void> {
+    const confirmed = await this.confirmService.ask({
+      title: `Supprimer « ${track.title} » ?`,
+      message: 'Le morceau sera supprimé définitivement de ta bibliothèque. Cette action est irréversible.',
+      confirmText: 'Supprimer',
+      destructive: true,
+    });
     if (!confirmed) return;
 
     this.deletingTrackId.set(track.id);

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HistoryEntry } from '../../shared/models/history.model';
 import { Track } from '../../shared/models/track.model';
+import { ConfirmService } from '../../shared/services/confirm.service';
 import { HistoryService } from '../../shared/services/history.service';
 import { PlayerService } from '../../shared/services/player.service';
 import { QueueActionsService } from '../../shared/services/queue-actions.service';
@@ -23,6 +24,7 @@ export class HistoryPageComponent {
   private readonly history = inject(HistoryService);
   readonly player = inject(PlayerService);
   readonly queueActions = inject(QueueActionsService);
+  private readonly confirmService = inject(ConfirmService);
 
   readonly entries = signal<HistoryEntry[]>([]);
   /** true seulement pendant le tout premier chargement. */
@@ -90,8 +92,14 @@ export class HistoryPageComponent {
     this.player.playOne(track, this.uniqueTracks());
   }
 
-  clear(): void {
-    if (!window.confirm("Effacer tout l'historique d'écoute ? Tes morceaux ne seront pas supprimés.")) {
+  async clear(): Promise<void> {
+    const confirmed = await this.confirmService.ask({
+      title: "Effacer l'historique ?",
+      message: "Toutes tes écoutes seront effacées et les compteurs remis à zéro. Tes morceaux ne seront pas supprimés.",
+      confirmText: 'Effacer',
+      destructive: true,
+    });
+    if (!confirmed) {
       return;
     }
     this.clearing.set(true);

@@ -1,4 +1,6 @@
 @import '@angular/material/prebuilt-themes/azure-blue.css';
+/* Styles de base des fenêtres superposées du CDK (dialogues, menus) */
+@import '@angular/cdk/overlay-prebuilt.css';
 
 /* =====================================================================
    THÈME « APPLE MUSIC »
@@ -305,6 +307,70 @@ audio { width: 100%; height: 40px; border-radius: 999px; }
 
 /* Version pour la vue plein écran (sur fond coloré) */
 .am-slider.light { --rest: rgba(255, 255, 255, 0.25); --fill: rgba(255, 255, 255, 0.9); }
+
+/* ---------- Fenêtres de dialogue (ConfirmService) ---------- */
+.am-dialog-backdrop {
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* ---------- Menu « ⋯ » (Angular CDK Menu), style menu contextuel macOS ---------- */
+.am-menu {
+  display: grid;
+  min-width: 230px;
+  padding: 0.35rem;
+  background: rgba(44, 44, 46, 0.9);
+  border: 1px solid var(--am-separator);
+  border-radius: 12px;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
+  backdrop-filter: saturate(180%) blur(28px);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  animation: menu-in 0.14s ease-out;
+}
+
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.am-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-align: left;
+  color: var(--am-text);
+  background: transparent;
+  border-radius: 7px;
+}
+/* Élément survolé ou choisi au clavier (flèches) : surligné en rouge, comme sur macOS */
+.am-menu-item:hover:not(:disabled),
+.am-menu-item:focus-visible {
+  color: white;
+  background: var(--am-accent);
+  outline: none;
+}
+.am-menu-item:active:not(:disabled) { transform: none; }
+.am-menu-item app-icon { font-size: 1.05rem; opacity: 0.85; }
+
+/* Élément dangereux (Supprimer) : texte rouge */
+.am-menu-item.danger { color: var(--am-danger); }
+.am-menu-item.danger:hover:not(:disabled),
+.am-menu-item.danger:focus-visible { color: white; background: var(--am-danger); }
+
+.am-menu-separator {
+  height: 1px;
+  margin: 0.3rem 0.4rem;
+  background: var(--am-separator);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .am-menu { animation: none; }
+}
 
 /* ---------- Barre de défilement discrète ---------- */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
