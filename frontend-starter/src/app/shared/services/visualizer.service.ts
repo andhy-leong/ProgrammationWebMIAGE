@@ -267,10 +267,13 @@ export class VisualizerService {
     const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
     const width = Math.max(1, Math.round(canvas.clientWidth));
     const height = Math.max(1, Math.round(canvas.clientHeight));
-    // La taille interne du canvas doit correspondre à la résolution de rendu de Butterchurn
+    // La taille interne du canvas = taille affichée × densité de l'écran (image nette)
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
-    return { width, height, pixelRatio };
+    // Butterchurn dessine l'image finale sur `width × height` pixels réels du canvas.
+    // On lui donne donc directement la taille interne, avec pixelRatio = 1 :
+    // sinon, sur un écran zoomé (125 %, 150 %…), l'image ne remplit qu'un coin du canvas.
+    return { width: canvas.width, height: canvas.height, pixelRatio: 1 };
   }
 
   private isWebGl2Supported(): boolean {
