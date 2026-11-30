@@ -75,6 +75,7 @@ Points notables :
 - **Calcul côté navigateur** : le mix est une création comme les autres (même format, même lecteur, même rangement en pad). Le backend ne fait que le valider et le stocker, avec un lien `remixOf` vers les deux créations d'origine.
 - **Sauvegarde** : « Garder ce mix » réutilise le formulaire de l'étape 1 (titre proposé « Mix A + B », pad, miniature capturée à ce moment).
 - On peut mixer un mix : les superpositions se cumulent.
+- **Mode « À la suite » (addition)** *(ajouté après l'étape 5)* : un choix « 🔀 Superposer / ➕ À la suite » dans le panneau de mix. À la suite, B démarre quand A se termine, après une pause facultative : par exemple la première moitié d'un morceau en P1 et la seconde en P2 donnent le morceau entier. L'écoute joue P1 puis P2, et le bouton devient « ➕ Garder le mix en addition » (titre proposé « P1 + P2 »). Fonction pure `chainPerformances(a, b, pause)` : une superposition dont le décalage vaut la durée de A (+ la pause), donc mêmes règles d'effet de départ, d'ordre et de limites (10 min, 5000 événements). Disponible aussi pour le remix depuis le hub.
 
 ### Étape 3 : hub public
 
@@ -154,16 +155,16 @@ Demande : mixer deux musiques avec beaucoup d'options, dont retirer les basses. 
 
 *(mixeur)* + 1 test : un WAV envoyé se relit à l'identique (200, mêmes octets) puis se supprime. Il échoue sans le correctif `sendFile` (vérifié) et passe avec.
 
-### Frontend — `npm test` (dans `frontend-starter/`) : **79 / 79**
+### Frontend — `npm test` (dans `frontend-starter/`) : **84 / 84**
 
-4 tests existants + 75 nouveaux :
+4 tests existants + 80 nouveaux :
 
 - `recorder.service.spec.ts` (6) : rien n'est enregistré avant `start()`, horodatage et durée des notes, fermeture des notes encore enfoncées, tri chronologique, limite de 10 min, durée minimale de 1 ms.
 - `performance-player.service.spec.ts` (4) : effet de départ, événements rejoués à leur instant, `stop()`, une nouvelle lecture remplace la précédente.
 - `creation.service.spec.ts` (6) : routes, méthodes et corps HTTP, dont *(étape 3)* `setVisibility()` et `hub()` avec `?q=`.
 - `immersive-mode.service.spec.ts` (5) : activé par défaut, retour après inactivité, délai relancé à chaque touche, Échap, interrupteur OFF mémorisé.
-- *(étape 2)* `mix-performances.spec.ts` (6) : ordre chronologique, décalage de B et ajout de son effet de départ, priorité de A à instant égal, A et B non modifiées, décalage négatif ramené à 0, limites de l'API.
-- *(étape 2)* `creation-mixer.spec.ts` (6) : pas de mix sans A et B, calcul avec décalage, décalage négatif refusé, écoute/arrêt de l'aperçu, envoi du mix avec `remixOf` et titre, présélection de A (étape 3).
+- *(étape 2)* `mix-performances.spec.ts` (6) : ordre chronologique, décalage de B et ajout de son effet de départ, priorité de A à instant égal, A et B non modifiées, décalage négatif ramené à 0, limites de l'API ; *(addition, 9 au total)* B à la suite de A (durées additionnées, effet de B à la fin de A), pause entre les deux, A et B intactes et durée maximale respectée.
+- *(étape 2)* `creation-mixer.spec.ts` (6) : pas de mix sans A et B, calcul avec décalage, décalage négatif refusé, écoute/arrêt de l'aperçu, envoi du mix avec `remixOf` et titre, présélection de A (étape 3) ; *(addition, 8 au total)* mode « À la suite » avec pause, écoute de l'addition et bouton « Garder le mix en addition » (titre « P1 + P2 »).
 - *(étape 3)* `hub-page.spec.ts` (7) : liste récente au chargement, recherche après la pause de frappe (une seule requête), réponse en retard ignorée, « par toi », remix enregistré sans pad avec `remixOf` ; *(étape 4)* onglet Amis chargé une seule fois et affiché à la place du public, erreur d'activité ; *(étape 5, 12 au total)* « Voir plus » (requête avec `before`, ajout, double clic ignoré, fin de liste), page ignorée après une nouvelle recherche, erreur sans perte de la liste, « Voir plus » de l'activité, onglets au clavier (flèches, Début, Fin, focus).
 - *(étape 4)* `friend.service.spec.ts` (3) : routes et méthodes HTTP des amis, dont *(étape 5)* `activity(before)`.
 - *(étape 4)* `friends-panel.spec.ts` (7) : chargement, e-mail invalide non envoyé, invitation croisée acceptée, acceptation triée par nom, refus/annulation sans confirmation, retrait d'un ami avec confirmation, message d'erreur de l'API.
@@ -203,6 +204,6 @@ Demande : mixer deux musiques avec beaucoup d'options, dont retirer les basses. 
 
 ## 6. Bilan
 
-Les 5 étapes prévues sont réalisées : performances enregistrables dans 8 pads, mix par superposition, hub public avec recherche et remix, amis avec partage et arrêt du partage, pagination et accessibilité. En bonus, un mixeur de deux musiques (égaliseur avec retrait des basses, filtre, vitesse, fondus, crossfader, enregistrement en WAV). Backend **43 / 43**, frontend **79 / 79**, build réussi.
+Les 5 étapes prévues sont réalisées : performances enregistrables dans 8 pads, mix par superposition, hub public avec recherche et remix, amis avec partage et arrêt du partage, pagination et accessibilité. En bonus, un mixeur de deux musiques (égaliseur avec retrait des basses, filtre, vitesse, fondus, crossfader, enregistrement en WAV). Backend **43 / 43**, frontend **84 / 84**, build réussi.
 
 Pistes possibles : likes ou commentaires sur le hub, notifications d'invitation, recherche par auteur, mise à jour des dépendances signalées par `npm audit`, et retrait de `atlas-credentials.env` du dépôt.

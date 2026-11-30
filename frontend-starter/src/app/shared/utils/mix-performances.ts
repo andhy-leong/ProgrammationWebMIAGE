@@ -29,3 +29,15 @@ export function mixPerformances(a: Performance, b: Performance, offsetMs = 0): P
 
   return { durationMs, initialPreset: a.initialPreset, events };
 }
+
+/**
+ * Met deux performances **à la suite** (addition) : B commence quand A se
+ * termine, après une pause facultative de `gapMs` millisecondes.
+ * Ex. : la première moitié d'un morceau en P1 et la seconde en P2 → P1 puis P2.
+ *
+ * C'est une superposition dont le décalage vaut la durée de A (+ la pause) :
+ * mêmes règles d'effet de départ, d'ordre et de limites que `mixPerformances`.
+ */
+export function chainPerformances(a: Performance, b: Performance, gapMs = 0): Performance {
+  return mixPerformances(a, b, a.durationMs + Math.max(0, Math.round(gapMs)));
+}
