@@ -51,6 +51,8 @@ export class PlayerService {
   readonly expanded = signal(false);
   /** true quand le panneau « File d'attente » est ouvert. */
   readonly queueOpen = signal(false);
+  /** Augmente de 1 à chaque ajout dans la file : sert à faire « rebondir » le compteur du mini-lecteur. */
+  readonly queueBump = signal(0);
 
   /** Numéro de version de chaque pochette : change quand on la modifie, pour forcer son rechargement. */
   private readonly coverVersion = signal<Record<string, number>>({});
@@ -382,6 +384,7 @@ export class PlayerService {
       copy.splice(Math.min(index, copy.length), 0, track);
       return copy;
     });
+    this.queueBump.update((n) => n + 1);
   }
 
   /** Ordre de lecture : normal, ou mélangé avec `first` en tête si l'aléatoire est activé. */

@@ -55,9 +55,17 @@
         [value]="player.muted() ? 0 : player.volume()"
         [style.--progress]="(player.muted() ? 0 : player.volume() * 100) + '%'"
         (input)="onVolume($event)" aria-label="Volume" />
-      <button type="button" class="ctrl small" [class.on]="player.queueOpen()" (click)="player.queueOpen.set(!player.queueOpen())"
-        [attr.aria-pressed]="player.queueOpen()" aria-label="File d'attente" title="File d'attente">
+      <button type="button" class="ctrl small queue-btn" [class.on]="player.queueOpen()" (click)="player.queueOpen.set(!player.queueOpen())"
+        [attr.aria-pressed]="player.queueOpen()"
+        [attr.aria-label]="'File d\'attente : ' + player.upNext().length + ' morceau(x) à suivre'" title="File d'attente">
         <app-icon name="queue" />
+        @if (player.upNext().length > 0) {
+          <!-- Astuce : ce @for ne contient qu'un élément, mais comme sa clé (queueBump) change
+               à chaque ajout, Angular recrée la pastille… et son animation « rebond » rejoue -->
+          @for (bump of [player.queueBump()]; track bump) {
+            <span class="queue-badge" aria-hidden="true">{{ player.upNext().length }}</span>
+          }
+        }
       </button>
       <button type="button" class="ctrl small" (click)="player.expanded.set(true)" aria-label="Plein écran" title="En cours de lecture">
         <app-icon name="expand" />

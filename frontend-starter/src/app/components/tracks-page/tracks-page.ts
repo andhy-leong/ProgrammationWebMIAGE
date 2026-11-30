@@ -216,6 +216,36 @@ export class TracksPageComponent implements OnDestroy {
     this.player.playOne(track, list);
   }
 
+  // Bouton « Lire ensuite » : le morceau passe juste après celui en cours
+  queueNext(track: Track): void {
+    const wasPlaying = this.player.currentTrack() !== null;
+    this.player.playNext(track);
+    this.showQueueMessage(wasPlaying ? `« ${track.title} » sera lu ensuite` : `Lecture de « ${track.title} »`, wasPlaying);
+  }
+
+  // Bouton « Ajouter à la file » : le morceau passe à la fin de la file
+  queueLast(track: Track): void {
+    const wasPlaying = this.player.currentTrack() !== null;
+    this.player.addToQueue(track);
+    this.showQueueMessage(
+      wasPlaying ? `« ${track.title} » ajouté à la file d'attente` : `Lecture de « ${track.title} »`,
+      wasPlaying,
+    );
+  }
+
+  // Petite notification en haut à droite (en bas, elle cacherait le mini-lecteur).
+  // Si rien ne jouait, le morceau démarre directement : pas besoin du bouton « Voir la file ».
+  private showQueueMessage(message: string, withQueueButton: boolean): void {
+    const snack = this.snackBar.open(message, withQueueButton ? 'Voir la file' : undefined, {
+      duration: 2500,
+      verticalPosition: 'top',
+      horizontalPosition: 'end',
+      panelClass: ['snackbar-queue'],
+    });
+    // Clic sur « Voir la file » : on ouvre le panneau de la file d'attente
+    snack.onAction().subscribe(() => this.player.queueOpen.set(true));
+  }
+
   onCoverChangeForTrack(event: Event, track: Track): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];

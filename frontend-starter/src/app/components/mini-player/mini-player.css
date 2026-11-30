@@ -119,6 +119,35 @@
 
 .volume { width: 90px; margin-right: 0.5rem; }
 
+/* ---------- Pastille rouge « nombre de morceaux à suivre » ---------- */
+.queue-btn { position: relative; }
+
+.queue-badge {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1;
+  color: white;
+  background: var(--am-accent);
+  border: 2px solid #2c2c2e;
+  border-radius: 999px;
+  /* Rebondit à chaque fois qu'elle est (re)créée, c'est-à-dire à chaque ajout */
+  animation: bump 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes bump {
+  0% { transform: scale(0.4); }
+  60% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
 /* ---------- Tiroir « File d'attente » ---------- */
 .queue-drawer {
   position: fixed;
@@ -176,5 +205,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mini-player, .queue-drawer { animation: none; }
+  .mini-player, .queue-drawer, .queue-badge { animation: none; }
 }

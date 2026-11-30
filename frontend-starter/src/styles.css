@@ -335,3 +335,15 @@ audio { width: 100%; height: 40px; border-radius: 999px; }
 }
 .snackbar-error .mdc-snackbar__label { color: #ffffff !important; font-weight: 500; }
 .snackbar-error .mat-mdc-button { color: var(--am-danger) !important; }
+
+/* Notification « ajouté à la file d'attente » : verre dépoli, coins très arrondis */
+.snackbar-queue .mdc-snackbar__surface {
+  background-color: rgba(44, 44, 46, 0.85) !important;
+  border: 1px solid var(--am-separator);
+  border-radius: 14px !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5) !important;
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+.snackbar-queue .mdc-snackbar__label { color: #ffffff !important; font-weight: 500; }
+.snackbar-queue .mat-mdc-button { color: var(--am-accent) !important; font-weight: 600; }

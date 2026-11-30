@@ -183,7 +183,7 @@
             <button
               type="button"
               class="btn-queue-action"
-              (click)="player.playNext(track)"
+              (click)="queueNext(track)"
               [disabled]="deletingTrackId() === track.id"
               [attr.aria-label]="'Lire ' + track.title + ' ensuite'"
               title="Lire ensuite">
@@ -192,7 +192,7 @@
             <button
               type="button"
               class="btn-queue-action"
-              (click)="player.addToQueue(track)"
+              (click)="queueLast(track)"
               [disabled]="deletingTrackId() === track.id"
               [attr.aria-label]="'Ajouter ' + track.title + ' à la file d\'attente'"
               title="Ajouter à la file d'attente">
@@ -279,11 +279,11 @@
             title="Retirer des favoris">
             ★
           </button>
-          <button type="button" class="btn-queue-action" (click)="player.playNext(track)"
+          <button type="button" class="btn-queue-action" (click)="queueNext(track)"
             [attr.aria-label]="'Lire ' + track.title + ' ensuite'" title="Lire ensuite">
             <app-icon name="playNext" />
           </button>
-          <button type="button" class="btn-queue-action" (click)="player.addToQueue(track)"
+          <button type="button" class="btn-queue-action" (click)="queueLast(track)"
             [attr.aria-label]="'Ajouter ' + track.title + ' à la file d\'attente'" title="Ajouter à la file d'attente">
             <app-icon name="addToQueue" />
           </button>
