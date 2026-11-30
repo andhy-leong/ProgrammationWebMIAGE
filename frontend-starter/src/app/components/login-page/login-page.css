@@ -1,112 +1,62 @@
+/* Carte de connexion centrée, style écran « Identifiant Apple » */
 :host {
   display: block;
-  max-width: 480px;
-  margin: 1.5rem auto;
+  max-width: 440px;
+  margin: 3rem auto;
 }
 
 .auth-card {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  padding: 2.25rem 2rem;
+  text-align: center;
 }
 
-.auth-card h1 {
-  margin: 0;
-  font-size: 1.6rem;
-  color: #123d32;
+/* Logo rond avec le dégradé Apple Music au-dessus du titre */
+.auth-card::before {
+  content: '♪';
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  font-size: 2rem;
+  color: white;
+  background: var(--am-gradient);
+  border-radius: 18px;
+  box-shadow: 0 10px 25px rgba(250, 35, 59, 0.35);
 }
+
+.auth-card h1 { margin: 0; font-size: 1.8rem; }
 
 .subtitle {
   margin: -0.75rem 0 0 0;
-  color: #556b64;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
+  color: var(--am-text-2);
 }
 
 form {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+  text-align: left;
 }
 
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  margin: 0;
-  font-size: 0.88rem;
-  font-weight: 500;
-  color: #27453d;
-}
+label { display: flex; flex-direction: column; gap: 0.35rem; margin: 0; }
 
-.label-text {
-  user-select: none;
-}
+.label-text { user-select: none; }
 
-input {
-  padding: 0.75rem 0.9rem;
-  border: 1px solid #b8cbc5;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-input:focus {
-  border-color: #1d755e;
-  box-shadow: 0 0 0 3px rgba(29, 117, 94, 0.15);
-}
-
-input.is-invalid {
-  border-color: #dc2626;
-  background-color: #fffbfb;
-}
-
-input.is-invalid:focus {
-  border-color: #dc2626;
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
-}
-
-.field-error {
-  color: #c5221f;
-  font-size: 0.8rem;
-  margin-top: 0.1rem;
-}
-
-.alert {
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  font-size: 0.88rem;
-  font-weight: 500;
-}
-
-.alert-error {
-  background: #fce8e6;
-  border: 1px solid #f5c2c7;
-  color: #c5221f;
-}
-
-.alert-info {
-  background: #e8f0fe;
-  border: 1px solid #c2d7f5;
-  color: #1967d2;
-}
-
+/* Gros bouton rouge arrondi en bas du formulaire */
 button[type="submit"] {
   margin-top: 0.5rem;
-  padding: 0.75rem;
-  font-size: 0.95rem;
-  font-weight: 600;
-  border-radius: 8px;
-  transition: background-color 0.2s, opacity 0.2s;
-}
-
-button[type="submit"]:hover:not(:disabled) {
-  background-color: #165b49;
+  padding: 0.8rem;
+  font-size: 1rem;
+  border-radius: 999px;
 }
 
 .auth-switch {
-  margin: 0.5rem 0 0 0;
+  margin: 0.25rem 0 0 0;
   font-size: 0.9rem;
-  color: #556b64;
-  text-align: center;
+  color: var(--am-text-2);
 }

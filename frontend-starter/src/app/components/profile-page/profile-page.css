@@ -1,105 +1,82 @@
 :host {
   display: block;
-  max-width: 680px;
+  max-width: 700px;
   margin: 0 auto;
 }
 
 .profile-container {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 
 .profile-header {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.5rem;
 }
 
 .profile-title-row {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: flex-start;
+  justify-content: space-between;
   gap: 1rem;
 }
 
-.profile-title-row h1 {
-  margin: 0 0 0.25rem 0;
-  font-size: 1.6rem;
-  color: #123d32;
-}
+.profile-title-row h1 { margin: 0 0 0.25rem 0; }
 
 .subtitle {
   margin: 0;
-  color: #556b64;
   font-size: 0.9rem;
+  color: var(--am-text-2);
 }
 
 .header-actions {
   display: flex;
-  gap: 0.5rem;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
-.btn-logout-header {
-  background: #fdf2f2;
-  color: #c5221f;
-  border: 1px solid #fecaca;
-  padding: 0.65rem 1rem;
-  border-radius: 8px;
-  font-size: 0.88rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s;
-}
+.btn-logout-header { color: var(--am-danger); background: var(--am-surface-2); }
+.btn-logout-header:hover:not(:disabled) { background: rgba(255, 69, 58, 0.16); }
 
-.btn-logout-header:hover {
-  background: #fee2e2;
-  border-color: #fca5a5;
-}
-
+/* Bloc « carte d'identité » de l'utilisateur */
 .user-summary {
   display: flex;
   align-items: center;
   gap: 1.25rem;
-  padding: 1rem;
-  background: #f0f6f4;
-  border-radius: 12px;
-  border: 1px solid #dbe8e3;
+  padding: 1.25rem;
+  background: var(--am-surface-2);
+  border-radius: var(--am-radius);
 }
 
+/* Grand avatar rond avec le dégradé Apple Music */
 .avatar-badge {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #1d755e, #123d32);
-  color: #ffffff;
-  font-size: 1.5rem;
-  font-weight: 700;
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(18, 61, 50, 0.2);
+  width: 72px;
+  height: 72px;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--am-gradient);
+  border-radius: 50%;
+  box-shadow: 0 8px 20px rgba(250, 35, 59, 0.35);
 }
 
-.user-meta h2 {
-  margin: 0;
-  font-size: 1.15rem;
-  color: #123d32;
-}
+.user-meta h2 { margin: 0; font-size: 1.3rem; }
 
-.user-email {
-  display: block;
-  font-size: 0.9rem;
-  color: #4b635b;
-}
+.user-email { display: block; font-size: 0.9rem; color: var(--am-text-2); }
 
 .member-since {
   display: block;
   margin-top: 0.25rem;
   font-size: 0.8rem;
-  color: #6b827a;
+  color: var(--am-text-3);
 }
 
 .section-card {
@@ -108,17 +85,13 @@
   gap: 0.75rem;
 }
 
-.section-card h2 {
-  margin: 0;
-  font-size: 1.2rem;
-  color: #123d32;
-}
+.section-card h2 { margin: 0; font-size: 1.2rem; }
 
 .section-desc {
   margin: 0 0 0.5rem 0;
   font-size: 0.88rem;
-  color: #556b64;
   line-height: 1.4;
+  color: var(--am-text-2);
 }
 
 .card form {
@@ -127,144 +100,42 @@
   gap: 0.8rem;
 }
 
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  margin: 0;
-  font-weight: 500;
-  font-size: 0.88rem;
-  color: #27453d;
-}
+label { display: flex; flex-direction: column; gap: 0.35rem; margin: 0; }
 
-input {
-  padding: 0.75rem 0.9rem;
-  border: 1px solid #b8cbc5;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
+.form-actions { display: flex; justify-content: flex-start; margin-top: 0.5rem; }
 
-input:focus {
-  border-color: #1d755e;
-  box-shadow: 0 0 0 3px rgba(29, 117, 94, 0.15);
-}
+.alert { margin-top: 0.25rem; }
 
-.form-actions {
-  display: flex;
-  justify-content: flex-start;
-  margin-top: 0.5rem;
-}
+.error { margin-top: -0.4rem; font-size: 0.8rem; }
 
-.alert {
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  font-size: 0.88rem;
-  font-weight: 500;
-  margin-top: 0.25rem;
-}
+/* ---------- Zone de danger ---------- */
+.danger-card { border-color: rgba(255, 69, 58, 0.35); }
 
-.alert-success {
-  background: #e6f4ea;
-  border: 1px solid #b7e1cd;
-  color: #137333;
-}
+.danger-title { color: var(--am-danger); }
 
-.alert-error {
-  background: #fce8e6;
-  border: 1px solid #f5c2c7;
-  color: #c5221f;
-}
-
-.error {
-  color: #c5221f;
-  font-size: 0.8rem;
-  margin-top: -0.4rem;
-}
-
-/* Zone de danger */
-.danger-card {
-  border: 1px solid #f5c2c7;
-  background: #fffdfd;
-}
-
-.danger-title {
-  color: #b91c1c;
-}
-
-.btn-danger {
-  background: #dc2626;
-  color: #ffffff;
-  border: 0;
-  padding: 0.7rem 1.2rem;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  align-self: flex-start;
-  transition: background-color 0.2s, transform 0.1s;
-}
-
-.btn-danger:hover {
-  background: #b91c1c;
-}
+.btn-danger,
+.btn-danger-confirm { align-self: flex-start; background: var(--am-danger); }
+.btn-danger:hover:not(:disabled),
+.btn-danger-confirm:hover:not(:disabled) { background: #ff6961; }
 
 .delete-confirmation-box {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  padding: 1rem;
-  border-radius: 10px;
-  margin-top: 0.5rem;
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+  margin-top: 0.5rem;
+  padding: 1rem;
+  background: rgba(255, 69, 58, 0.1);
+  border: 1px solid rgba(255, 69, 58, 0.3);
+  border-radius: var(--am-radius-sm);
 }
 
 .warning-text {
   margin: 0;
-  color: #991b1b;
   font-size: 0.9rem;
   line-height: 1.4;
+  color: #ff8a80;
 }
 
-.confirm-buttons {
-  display: flex;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
+.confirm-buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
-.btn-danger-confirm {
-  background: #b91c1c;
-  color: white;
-  border: 0;
-  padding: 0.65rem 1.1rem;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: background-color 0.2s;
-}
-
-.btn-danger-confirm:hover:not(:disabled) {
-  background: #991b1b;
-}
-
-.btn-secondary {
-  background: #e5ece9;
-  color: #27453d;
-  border: 1px solid #cbdad5;
-  padding: 0.65rem 1.1rem;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 500;
-  transition: background-color 0.2s;
-}
-
-.btn-secondary:hover:not(:disabled) {
-  background: #d4e0dc;
-}
-
-.muted {
-  color: #6b827a;
-  font-style: italic;
-  font-size: 0.9rem;
-}
+.muted { font-size: 0.9rem; font-style: italic; color: var(--am-text-2); }

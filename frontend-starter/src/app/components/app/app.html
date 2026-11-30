@@ -1,24 +1,41 @@
-<header>
-  <div>
-    <b>Guitar Practice Cloud</b>
-    <small>Le cloud qui manque à votre ampli</small>
-  </div>
+<!-- Barre latérale à gauche, comme dans Apple Music -->
+<aside class="sidebar">
+  <a routerLink="/" class="brand">
+    <span class="brand-logo" aria-hidden="true">♪</span>
+    <span class="brand-text">
+      <b>Guitar Practice</b>
+      <small>Le cloud qui manque à votre ampli</small>
+    </span>
+  </a>
+
   <nav aria-label="Navigation principale">
     @if (auth.token()) {
-      @if (auth.currentUser(); as user) {
-        <span class="user-greeting">👤 {{ user.name }}</span>
-      }
-      <a routerLink="/tracks">Backing tracks</a>
-      <a routerLink="/mix">Mixer</a>
-      <a routerLink="/hub">Hub</a>
-      <a routerLink="/profile">Profil</a>
-      <button type="button" class="btn-logout" (click)="logout()">Déconnexion</button>
+      <p class="nav-section">Bibliothèque</p>
+      <!-- routerLinkActive ajoute la classe "active" au lien de la page affichée -->
+      <a routerLink="/tracks" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">♫</span>Backing tracks</a>
+      <a routerLink="/mix" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">🎚</span>Mixer</a>
+      <a routerLink="/hub" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">◉</span>Hub</a>
+
+      <p class="nav-section">Compte</p>
+      <a routerLink="/profile" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">☺</span>Profil</a>
     } @else {
-      <a routerLink="/login">Connexion</a>
-      <a routerLink="/register">Inscription</a>
+      <a routerLink="/login" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">→</span>Connexion</a>
+      <a routerLink="/register" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">+</span>Inscription</a>
     }
   </nav>
-</header>
+
+  @if (auth.token()) {
+    <div class="sidebar-footer">
+      @if (auth.currentUser(); as user) {
+        <span class="user-greeting">
+          <span class="user-avatar" aria-hidden="true">{{ user.name.charAt(0).toUpperCase() }}</span>
+          {{ user.name }}
+        </span>
+      }
+      <button type="button" class="btn-logout" (click)="logout()">Déconnexion</button>
+    </div>
+  }
+</aside>
 
 <main>
   <router-outlet />

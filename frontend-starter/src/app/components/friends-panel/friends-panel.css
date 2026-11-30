@@ -11,8 +11,9 @@
 .invite input { width: 100%; }
 .invite small { flex: 1 1 100%; }
 
-h3 { margin: 1.25rem 0 0.5rem; font-size: 1rem; }
+h3 { margin: 1.5rem 0 0.5rem; font-size: 1rem; color: var(--am-text-2); }
 
+/* Liste de personnes, une ligne par ami */
 .people { margin: 0; padding: 0; list-style: none; }
 
 .people li {
@@ -21,20 +22,10 @@ h3 { margin: 1.25rem 0 0.5rem; font-size: 1rem; }
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.6rem 0;
-  border-bottom: 1px solid #e1ebe7;
+  padding: 0.7rem 0.25rem;
+  border-bottom: 1px solid var(--am-separator);
 }
 
-.people small, .hint { color: #3f524c; }
+.people small, .hint { color: var(--am-text-2); }
 
 .actions { display: flex; gap: 0.5rem; }
-
-.btn-secondary { color: #17312a; background: #e1ebe7; }
-.btn-link { padding: 0; color: #1d755e; text-decoration: underline; background: none; }
-.field-error, .alert-error { color: #b3261e; }
-
-button:focus-visible,
-input:focus-visible {
-  outline: 3px solid #1a73e8;
-  outline-offset: 2px;
-}

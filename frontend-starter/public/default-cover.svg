@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#123d32"/>
-      <stop offset="50%" stop-color="#1d755e"/>
-      <stop offset="100%" stop-color="#0e2a22"/>
+      <stop offset="0%" stop-color="#fb5c74"/>
+      <stop offset="50%" stop-color="#fa233b"/>
+      <stop offset="100%" stop-color="#8e0e3c"/>
     </linearGradient>
     <radialGradient id="vinyl" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#2d3748" stop-opacity="0.3"/>
@@ -19,7 +19,7 @@
   <circle cx="100" cy="100" r="60" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
   <circle cx="100" cy="100" r="45" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
   <!-- Centre du disque -->
-  <circle cx="100" cy="100" r="28" fill="#17312a" stroke="rgba(255,255,255,0.2)" stroke-width="2"/>
+  <circle cx="100" cy="100" r="28" fill="#1c1c1e" stroke="rgba(255,255,255,0.2)" stroke-width="2"/>
   <!-- Note de musique / Icône onde sonore -->
   <path d="M93 88v24.5a7 7 0 1 1-5-6.7V93l16-4v19.5a7 7 0 1 1-5-6.7V85l-6 1.5z" fill="#48bb78"/>
   <circle cx="100" cy="100" r="4" fill="#ffffff"/>

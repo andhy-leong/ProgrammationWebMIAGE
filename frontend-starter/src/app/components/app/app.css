@@ -1,34 +1,164 @@
+/* La page est découpée en 2 colonnes : barre latérale + contenu */
 :host {
-  display: block;
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  min-height: 100vh;
 }
 
-nav {
+/* ---------- Barre latérale ---------- */
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  height: 100vh;
+  padding: 1.5rem 1rem;
+  background: var(--am-sidebar);
+  border-right: 1px solid var(--am-separator);
+  /* Effet « verre dépoli » typique d'Apple */
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+.brand {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.7rem;
+  padding: 0 0.5rem;
+  color: var(--am-text);
+  text-decoration: none;
+}
+.brand:hover { text-decoration: none; }
+
+/* Icône carrée arrondie avec le dégradé Apple Music */
+.brand-logo {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  font-size: 1.3rem;
+  color: white;
+  background: var(--am-gradient);
+  border-radius: 10px;
+  box-shadow: 0 6px 16px rgba(250, 35, 59, 0.35);
+}
+
+.brand-text { display: grid; line-height: 1.2; }
+.brand-text b { font-size: 1rem; }
+.brand-text small { font-size: 0.7rem; color: var(--am-text-3); }
+
+nav { display: flex; flex-direction: column; gap: 0.15rem; }
+
+/* Petit titre gris au-dessus d'un groupe de liens */
+.nav-section {
+  margin: 1rem 0 0.35rem;
+  padding: 0 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--am-text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.nav-section:first-child { margin-top: 0; }
+
+nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--am-text);
+  text-decoration: none;
+  border-radius: var(--am-radius-sm);
+  transition: background 0.15s;
+}
+nav a:hover { text-decoration: none; background: rgba(255, 255, 255, 0.06); }
+
+/* Lien de la page en cours : fond gris + icône rouge */
+nav a.active { background: rgba(255, 255, 255, 0.1); }
+nav a.active .nav-icon { color: var(--am-accent); }
+
+.nav-icon {
+  width: 1.2rem;
+  font-size: 1rem;
+  text-align: center;
+  color: var(--am-accent);
+  opacity: 0.85;
+}
+
+/* Bas de la barre latérale : utilisateur + déconnexion */
+.sidebar-footer {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid var(--am-separator);
 }
 
 .user-greeting {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.5rem;
+  overflow: hidden;
   font-size: 0.88rem;
-  color: #e6f4ea;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  padding: 0.35rem 0.75rem;
-  border-radius: 6px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.user-avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  background: var(--am-surface-3);
+  border-radius: 50%;
 }
 
 .btn-logout {
-  background: rgba(255, 255, 255, 0.15);
-  color: white;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  padding: 0.4rem 0.85rem;
-  border-radius: 6px;
-  font-size: 0.88rem;
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.85rem;
+  color: var(--am-accent);
+  background: var(--am-surface-2);
 }
+.btn-logout:hover:not(:disabled) { background: var(--am-surface-3); }
 
-.btn-logout:hover {
-  background: rgba(255, 255, 255, 0.25);
-  border-color: rgba(255, 255, 255, 0.5);
+main { width: 100%; min-width: 0; }
+
+/* ---------- Petit écran : la barre latérale devient une barre en haut ---------- */
+@media (max-width: 860px) {
+  :host { display: block; }
+
+  .sidebar {
+    z-index: 10;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    height: auto;
+    padding: 0.75rem 1rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--am-separator);
+  }
+
+  .brand-text small, .nav-section { display: none; }
+
+  nav { flex-direction: row; flex-wrap: wrap; flex: 1; }
+  nav a { padding: 0.45rem 0.65rem; font-size: 0.85rem; }
+
+  .sidebar-footer {
+    display: flex;
+    align-items: center;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .user-greeting { display: none; }
 }

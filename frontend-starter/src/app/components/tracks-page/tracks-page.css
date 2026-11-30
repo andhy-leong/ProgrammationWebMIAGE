@@ -1,135 +1,70 @@
 :host { display: block; }
 
-.alert {
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  font-size: 0.88rem;
-  font-weight: 500;
-  margin-bottom: 1rem;
-}
+.alert { margin-bottom: 1rem; }
 
-.alert-error {
-  background: #fce8e6;
-  border: 1px solid #f5c2c7;
-  color: #c5221f;
-}
-
-.alert-success {
-  background: #e6f4ea;
-  border: 1px solid #ceead6;
-  color: #137333;
-}
-
+/* ---------- Barre de progression de l'envoi ---------- */
 .progress-box {
   margin-top: 1rem;
   padding: 0.85rem;
-  background: #f8f9fa;
-  border-radius: 8px;
-  border: 1px solid #e0e0e0;
+  background: var(--am-surface-2);
+  border-radius: var(--am-radius-sm);
 }
 
 .progress-bar-container {
   width: 100%;
-  height: 8px;
-  background: #e8eaed;
-  border-radius: 4px;
+  height: 6px;
   overflow: hidden;
+  background: var(--am-surface-3);
+  border-radius: 999px;
 }
 
 .progress-bar {
   height: 100%;
-  background: linear-gradient(90deg, #1a73e8, #4285f4);
-  border-radius: 4px;
+  background: var(--am-gradient);
+  border-radius: 999px;
   transition: width 0.2s ease-in-out;
 }
 
 .progress-info {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  font-size: 0.82rem;
-  color: #5f6368;
+  justify-content: space-between;
   margin-top: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--am-text-2);
 }
 
 .loading-state {
-  color: #5f6368;
-  font-size: 0.92rem;
-  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   padding: 0.5rem 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  font-size: 0.92rem;
+  color: var(--am-text-2);
 }
 
-.track-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.btn-play {
-  padding: 0.45rem 0.8rem;
-  font-size: 0.9rem;
-  background: #1d755e;
-  color: white;
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-
-.btn-play:hover:not(:disabled) {
-  background: #155745;
-}
-
-.btn-delete {
-  padding: 0.45rem 0.75rem;
-  font-size: 0.9rem;
-  background: #fff0f0;
-  color: #c5221f;
-  border: 1px solid #f5c2c7;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btn-delete:hover:not(:disabled) {
-  background: #fce8e6;
-  border-color: #ea868f;
-  color: #a51d24;
-}
-
-.btn-delete:disabled,
-.btn-play:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
+/* ---------- Aperçu de la pochette avant envoi ---------- */
 .cover-preview-box {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   margin: 0.5rem 0 0.8rem 0;
   padding: 0.5rem 0.75rem;
-  background: #f8faf9;
-  border-radius: 8px;
-  border: 1px dashed #b8cbc5;
+  background: var(--am-surface-2);
+  border: 1px dashed var(--am-surface-3);
+  border-radius: var(--am-radius-sm);
 }
 
-.cover-preview-box small {
-  font-size: 0.8rem;
-  color: #61756f;
-}
+.cover-preview-box small { font-size: 0.8rem; }
 
 .cover-preview-thumb {
   width: 48px;
   height: 48px;
-  border-radius: 6px;
   object-fit: cover;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+  border-radius: 6px;
 }
 
+/* ---------- Une ligne de la liste des morceaux ---------- */
 .track-main {
   display: flex;
   align-items: center;
@@ -137,152 +72,170 @@
   min-width: 0;
 }
 
-.track-cover-wrapper {
+.track-details { min-width: 0; }
+.track-details b { font-weight: 600; }
+.track-details small { font-size: 0.8rem; }
+
+/* Petite pochette carrée à gauche de chaque morceau */
+.track-cover-wrapper,
+.favorite-cover-box {
   position: relative;
+  flex-shrink: 0;
   width: 48px;
   height: 48px;
-  min-width: 48px;
-  border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-  background: #123d32;
+  background: var(--am-surface-3);
+  border-radius: 6px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
 }
 
+.track-cover-wrapper { cursor: pointer; }
+
 .track-cover {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
 }
 
+/* Icône 📷 qui apparaît au survol de la pochette */
 .cover-change-overlay {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(18, 61, 50, 0.7);
-  color: white;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  margin: 0 !important;
   font-size: 1rem;
+  color: white;
+  background: rgba(0, 0, 0, 0.55);
   opacity: 0;
   transition: opacity 0.18s ease;
   cursor: pointer;
-  margin: 0 !important;
 }
 
-.track-cover-wrapper {
-  cursor: pointer;
+.track-cover-wrapper:hover .cover-change-overlay { opacity: 1; }
+
+/* ---------- Boutons d'une ligne ---------- */
+.track-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.4rem;
 }
 
-.track-cover-wrapper:hover .cover-change-overlay {
-  opacity: 1;
+/* Bouton lecture : rond et rouge */
+.btn-play {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 0.85rem;
+  border-radius: 50%;
 }
 
-.btn-cover-action {
-  padding: 0.45rem 0.65rem;
-  font-size: 0.82rem;
-  background: #eef7f4;
-  color: #1d755e;
-  border: 1px solid #bfe3d7;
-  border-radius: 6px;
-  cursor: pointer;
+/* Petits boutons « pilule » gris (Modifier image, Renommer…) */
+.btn-cover-action,
+.btn-remove-cover,
+.btn-delete,
+.btn-reset-filters {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.78rem;
   font-weight: 500;
-  transition: all 0.15s ease;
   white-space: nowrap;
+  color: var(--am-text);
+  background: var(--am-surface-2);
+  border-radius: 999px;
 }
 
-.btn-cover-action:hover:not(:disabled) {
-  background: #d8eee7;
-  border-color: #1d755e;
+.btn-cover-action:hover:not(:disabled),
+.btn-reset-filters:hover:not(:disabled) { background: var(--am-surface-3); }
+
+/* Boutons de suppression : texte rouge */
+.btn-remove-cover,
+.btn-delete { color: var(--am-danger); }
+
+.btn-remove-cover:hover:not(:disabled),
+.btn-delete:hover:not(:disabled) { background: rgba(255, 69, 58, 0.16); }
+
+/* Étoile des favoris */
+.btn-favorite {
+  padding: 0.3rem 0.5rem;
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--am-accent);
+  background: transparent;
 }
 
-.btn-remove-cover {
-  padding: 0.45rem 0.65rem;
-  font-size: 0.82rem;
-  background: #fff0f0;
-  color: #c5221f;
-  border: 1px solid #f5c2c7;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: 500;
-  transition: all 0.15s ease;
-  white-space: nowrap;
-}
+.btn-favorite:hover:not(:disabled) { background: var(--am-accent-soft); }
 
-.btn-remove-cover:hover:not(:disabled) {
-  background: #fce8e6;
-  border-color: #ea868f;
-  color: #a51d24;
-}
-
-.btn-cover-action:disabled,
-.btn-remove-cover:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-
+/* ---------- Lecteur « En cours de lecture » ---------- */
 .now-playing {
-  margin-top: 1rem;
-  padding: 0.75rem 1rem;
-  background: #f3f7f5;
-  border-left: 4px solid #1d755e;
-  border-radius: 8px;
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 1.1rem;
+  margin-top: 1.25rem;
+  padding: 1rem 1.1rem;
+  background: linear-gradient(135deg, rgba(250, 45, 72, 0.18), rgba(44, 44, 46, 0.9) 60%);
+  border: 1px solid var(--am-separator);
+  border-radius: var(--am-radius);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
+/* Grande pochette du morceau en cours */
 .now-playing-cover {
-  width: 56px;
-  height: 56px;
-  min-width: 56px;
-  border-radius: 8px;
+  flex-shrink: 0;
+  align-self: flex-start;
+  width: 84px;
+  height: 84px;
   object-fit: cover;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  border-radius: var(--am-radius-sm);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
 }
 
 .now-playing-info {
   display: grid;
-  gap: 0.4rem;
   flex: 1;
+  gap: 0.55rem;
   min-width: 0;
 }
 
-.now-playing-info small {
-  color: #17312a;
-  font-size: 0.85rem;
+.now-playing-info small { font-size: 0.85rem; }
+.now-playing-info strong { color: var(--am-text); }
+
+.player-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.btn-skip {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.82rem;
+  color: var(--am-text);
+  background: var(--am-surface-3);
+  border-radius: 999px;
 }
+.btn-skip:hover:not(:disabled) { background: #48484a; }
 
+.btn-stop { color: white; background: var(--am-accent); }
+.btn-stop:hover:not(:disabled) { background: var(--am-accent-hover); }
 
+/* ---------- Recherche, tri et filtres ---------- */
 .filter-toolbar {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   margin: 1rem 0 1.25rem 0;
-  padding: 0.85rem;
-  background: #f8faf9;
-  border: 1px solid #e1ebe7;
-  border-radius: 10px;
 }
 
 .search-field input {
   width: 100%;
-  padding: 0.6rem 0.85rem;
-  font-size: 0.88rem;
-  border: 1px solid #b8cbc5;
-  border-radius: 6px;
-  background: white;
-  transition: border-color 0.15s ease;
-}
-
-.search-field input:focus {
-  outline: none;
-  border-color: #1d755e;
-  box-shadow: 0 0 0 2px #1d755e22;
+  padding: 0.6rem 0.9rem 0.6rem 2.2rem;
+  font-size: 0.9rem;
+  /* Petite loupe dessinée en SVG dans le champ */
+  background: var(--am-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23999' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") no-repeat 0.75rem center;
+  border-radius: 10px;
 }
 
 .filter-controls {
@@ -292,170 +245,64 @@
   gap: 0.75rem;
 }
 
+/* Libellé + liste déroulante sur une seule ligne */
 .inline-select {
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
-  gap: 0.4rem !important;
+  gap: 0.45rem !important;
   margin: 0 !important;
   font-size: 0.82rem;
   font-weight: 500;
-  color: #4a5c56;
+  color: var(--am-text-2);
 }
 
 .inline-select select {
-  padding: 0.4rem 0.65rem;
+  padding: 0.4rem 0.7rem;
   font-size: 0.82rem;
-  background: white;
-  border: 1px solid #b8cbc5;
-  border-radius: 6px;
-  color: #17312a;
   cursor: pointer;
 }
 
-.inline-select select:focus {
-  outline: none;
-  border-color: #1d755e;
-}
+.shortcut-hint { font-size: 0.78rem !important; }
 
-.btn-reset-filters {
-  padding: 0.35rem 0.65rem;
-  font-size: 0.78rem;
-  font-weight: 500;
-  background: #ebeeed;
-  color: #4a5c56;
-  border: 1px solid #d0d7d4;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
+/* ---------- En-tête des listes ---------- */
+.row h2 { margin: 0; }
 
-.btn-reset-filters:hover {
-  background: #dfe4e1;
-  color: #17312a;
-}
+.list-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.list-buttons button { padding: 0.5rem 1rem; font-size: 0.85rem; }
 
-/* Boutons précédente / suivante du lecteur */
-.player-buttons {
-  display: flex;
-  gap: 0.5rem;
-}
+/* « Aléatoire » : gris quand désactivé, rouge quand activé (comme sur Apple Music) */
+.btn-shuffle { color: var(--am-accent); background: var(--am-surface-2); }
+.btn-shuffle:hover:not(:disabled) { background: var(--am-surface-3); }
+.btn-shuffle.active,
+.btn-shuffle.active:hover:not(:disabled) { color: white; background: var(--am-accent); }
 
-.btn-skip {
-  padding: 0.4rem 0.8rem;
-  font-size: 0.85rem;
-}
-
-/* Bouton Stop en rouge pour bien le distinguer */
-.btn-stop {
-  background: #c5221f;
-}
-
-.btn-stop:hover {
-  background: #a31b18;
-}
-
-/* Petit texte d'aide pour le raccourci Espace */
-.shortcut-hint kbd {
-  padding: 0.1rem 0.4rem;
-  font-size: 0.75rem;
-  background: white;
-  border: 1px solid #b8cbc5;
-  border-radius: 4px;
-}
-
-/* Groupe de boutons à droite du titre d'une liste */
-.list-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-/* Bouton « Aléatoire » : blanc quand il est désactivé... */
-.btn-shuffle {
-  background: white;
-  color: #1d755e;
-  border: 1px solid #1d755e;
-}
-
-/* ... et vert quand il est activé */
-.btn-shuffle.active {
-  background: #1d755e;
-  color: white;
-}
-
-/* Bouton étoile pour les favoris */
-.btn-favorite {
-  padding: 0.35rem 0.6rem;
-  font-size: 1.1rem;
-  line-height: 1;
-  background: white;
-  color: #d4a017;
-  border: 1px solid #e6d28a;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.btn-favorite:hover {
-  background: #fff8e1;
-}
-
-/* Espace entre la grille et la section « Mes favoris » */
-.favorites-section {
-  margin-top: 1.5rem;
-}
-
-/* Boîte de la pochette dans « Mes favoris » (même taille que dans « Mes pistes ») */
-.favorite-cover-box {
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  border-radius: 8px;
-  overflow: hidden;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-  background: #123d32;
-}
+/* ---------- Section « Mes favoris » ---------- */
+.favorites-section { margin-top: 1.25rem; }
 
 /* Un titre trop long est coupé avec « … » au lieu de déborder */
-.favorites-section .track-details {
-  min-width: 0;
-}
-
 .favorites-section .track-details b,
 .favorites-section .track-details small {
   display: block;
-  white-space: nowrap;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-/* Les boutons gardent leur taille même si le titre est long */
-.favorites-section .track-actions {
-  flex-shrink: 0;
 }
 
 .empty-hint {
   padding: 1rem 0;
-  color: #61756f;
-  font-style: italic;
   font-size: 0.9rem;
+  color: var(--am-text-2);
 }
 
+/* ---------- Visualiseur + piano ---------- */
+.visualizer-section { margin-top: 1.25rem; }
+.visualizer-section h2 { margin-top: 0; }
+.visualizer-piano { margin-top: 1rem; }
+.pads-heading { margin: 1.5rem 0 0.6rem; }
 
-
-/* Section visualiseur Butterchurn + piano */
-.visualizer-section {
-  margin-top: 1rem;
-}
-
-.visualizer-section h2 {
-  margin-top: 0;
-}
-
-.visualizer-piano {
-  margin-top: 1rem;
-}
-
-.pads-heading {
-  margin: 1.25rem 0 0.5rem;
+@media (max-width: 720px) {
+  .track { flex-wrap: wrap; }
+  .now-playing { flex-direction: column; align-items: stretch; }
+  .now-playing-cover { align-self: center; width: 160px; height: 160px; }
 }
