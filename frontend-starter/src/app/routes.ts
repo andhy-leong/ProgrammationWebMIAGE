@@ -17,6 +17,12 @@ export const routes: Routes = [
     loadComponent: () => import('./components/hub-page/hub-page').then((m) => m.HubPageComponent),
     canActivate: [authGuard],
   },
+  // Historique « Écoutés récemment » : chargé seulement quand on l'ouvre
+  {
+    path: 'history',
+    loadComponent: () => import('./components/history-page/history-page').then((m) => m.HistoryPageComponent),
+    canActivate: [authGuard],
+  },
   // Mixeur de deux musiques : chargé seulement quand on l'ouvre
   {
     path: 'mix',

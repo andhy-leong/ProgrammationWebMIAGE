@@ -1,0 +1,76 @@
+<!-- Le dessin Butterchurn occupe tout l'écran -->
+<canvas #canvas class="canvas" role="img" aria-label="Visualisation animée qui suit la musique"></canvas>
+
+@if (visualizer.error(); as message) {
+  <p class="message" role="alert">{{ message }}</p>
+} @else if (!visualizer.ready()) {
+  <p class="message" aria-live="polite">⏳ Chargement des effets…</p>
+}
+
+@if (player.currentTrack(); as track) {
+  <!-- En haut : le morceau en cours + fermer -->
+  <div class="top">
+    <div class="now">
+      <span class="cover-box">
+        <!-- Halo qui « bat » : recréé à chaque temps fort, son animation rejoue -->
+        @for (b of [visualizer.beat()]; track b) {
+          <span class="beat-ring" aria-hidden="true"></span>
+        }
+        <img [src]="player.coverUrl(track)" alt="" class="cover" />
+      </span>
+      <div class="now-text">
+        <b>{{ track.title }}</b>
+        <small>Effet : {{ visualizer.currentPreset() || '…' }}</small>
+      </div>
+    </div>
+
+    <button type="button" class="round" (click)="close()" aria-label="Fermer le visualiseur (Échap)" title="Fermer (Échap)">
+      <app-icon name="close" />
+    </button>
+  </div>
+
+  <!-- En bas : progression + commandes -->
+  <div class="bottom">
+    <input type="range" class="am-slider light" min="0" step="0.1"
+      [max]="player.duration() || 0" [value]="player.currentTime()"
+      [style.--progress]="player.progress() + '%'"
+      (input)="onSeek($event)" aria-label="Position dans le morceau" />
+
+    <div class="bar">
+      <!-- Indicateur d'énergie de la musique (calculée en direct) -->
+      <div class="energy" [attr.aria-label]="'Ambiance : ' + energyLabel()">
+        <span class="energy-bars" aria-hidden="true">
+          @for (on of energyBars(); track $index) {
+            <i [class.on]="on"></i>
+          }
+        </span>
+        <span>{{ energyLabel() }}</span>
+      </div>
+
+      <div class="controls">
+        <button type="button" class="round" (click)="player.previous()" aria-label="Morceau précédent">
+          <app-icon name="previous" />
+        </button>
+        <button type="button" class="round big" (click)="player.togglePlay()"
+          [attr.aria-label]="player.isPlaying() ? 'Pause' : 'Lecture'">
+          <app-icon [name]="player.isPlaying() ? 'pause' : 'play'" />
+        </button>
+        <button type="button" class="round" (click)="player.next()" aria-label="Morceau suivant">
+          <app-icon name="next" />
+        </button>
+      </div>
+
+      <div class="options">
+        <!-- Mode Auto : l'effet suit la musique -->
+        <button type="button" class="pill" [class.on]="visualizer.autoMode()" (click)="toggleAuto()"
+          [attr.aria-pressed]="visualizer.autoMode()"
+          title="L'effet change tout seul sur les temps forts de la musique">
+          <app-icon name="auto" /> Auto
+        </button>
+        <button type="button" class="pill" (click)="visualizer.randomPreset()" [disabled]="!visualizer.ready()">
+          <app-icon name="shuffle" /> Autre effet
+        </button>
+      </div>
+    </div>
+  </div>
+}

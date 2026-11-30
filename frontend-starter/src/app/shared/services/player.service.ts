@@ -1,6 +1,7 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { Track } from '../models/track.model';
 import { AuthService } from './auth.service';
+import { HistoryService } from './history.service';
 import { TrackService } from './track.service';
 import { VisualizerService } from './visualizer.service';
 
@@ -22,6 +23,7 @@ export class PlayerService {
   private readonly trackService = inject(TrackService);
   private readonly auth = inject(AuthService);
   private readonly visualizer = inject(VisualizerService);
+  private readonly history = inject(HistoryService);
 
   /** Une seule balise <audio>, créée en code, gardée pendant toute la vie de l'app. */
   private readonly audio = new Audio();
@@ -31,6 +33,8 @@ export class PlayerService {
   private requestId = 0;
   /** Liste dans l'ordre d'origine (sert à revenir à l'ordre normal après l'aléatoire). */
   private originalList: Track[] = [];
+  /** true quand l'écoute du morceau en cours est déjà enregistrée dans l'historique. */
+  private historyRecorded = false;
 
   // ---------- État lisible par les composants ----------
   readonly queue = signal<Track[]>([]);
@@ -51,6 +55,8 @@ export class PlayerService {
   readonly expanded = signal(false);
   /** true quand le panneau « File d'attente » est ouvert. */
   readonly queueOpen = signal(false);
+  /** true quand le visualiseur plein écran est ouvert. */
+  readonly visualizerOpen = signal(false);
   /** Augmente de 1 à chaque ajout dans la file : sert à faire « rebondir » le compteur du mini-lecteur. */
   readonly queueBump = signal(0);
 
@@ -76,7 +82,10 @@ export class PlayerService {
       this.visualizer.connectMediaElement(this.audio);
     });
     this.audio.addEventListener('pause', () => this.isPlaying.set(false));
-    this.audio.addEventListener('timeupdate', () => this.currentTime.set(this.audio.currentTime));
+    this.audio.addEventListener('timeupdate', () => {
+      this.currentTime.set(this.audio.currentTime);
+      this.recordInHistoryIfListened();
+    });
     this.audio.addEventListener('loadedmetadata', () => {
       this.duration.set(this.audio.duration);
       // Le navigateur remet la vitesse à x1 à chaque nouveau fichier : on remet la nôtre
@@ -125,6 +134,7 @@ export class PlayerService {
     this.loading.set(true);
     this.currentTime.set(0);
     this.duration.set(0);
+    this.historyRecorded = false; // nouveau morceau : nouvelle écoute à enregistrer
 
     const myRequest = ++this.requestId;
     // Le fichier est protégé par le token : on le télécharge, puis on le donne à <audio>
@@ -250,6 +260,7 @@ export class PlayerService {
     this.loading.set(false);
     this.expanded.set(false);
     this.queueOpen.set(false);
+    this.visualizerOpen.set(false);
   }
 
   // =====================================================================
@@ -353,6 +364,25 @@ export class PlayerService {
   // =====================================================================
   //  Fonctions internes
   // =====================================================================
+
+  /**
+   * Enregistre l'écoute dans l'historique une seule fois par morceau, après 10 secondes
+   * (ou la moitié du morceau s'il est très court) : un morceau zappé tout de suite ne compte pas.
+   */
+  private recordInHistoryIfListened(): void {
+    const track = this.currentTrack();
+    const duration = this.audio.duration;
+    if (this.historyRecorded || !track || !Number.isFinite(duration) || duration <= 0) {
+      return;
+    }
+    if (this.audio.currentTime < Math.min(10, duration / 2)) {
+      return;
+    }
+    this.historyRecorded = true;
+    this.history.record(track.id).subscribe({
+      error: (error) => console.error("[Player] Impossible d'enregistrer l'écoute dans l'historique", error),
+    });
+  }
 
   /** Appelée quand un morceau se termine (jamais en mode « one » : le navigateur boucle tout seul). */
   private onEnded(): void {

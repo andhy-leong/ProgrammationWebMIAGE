@@ -1,0 +1,67 @@
+<!-- Zone de dépôt dans la carte « Importer » -->
+<label class="dropzone" [class.active]="dragging()">
+  <span class="drop-icon" aria-hidden="true"><app-icon name="addToQueue" /></span>
+  <span class="drop-text">
+    <b>Glisse tes fichiers audio ici</b>
+    <small>ou <u>choisis-en plusieurs</u> · MP3, WAV, OGG, M4A · 25 Mo max</small>
+  </span>
+  <!-- multiple : on peut sélectionner plusieurs fichiers d'un coup -->
+  <input type="file" class="visually-hidden" multiple accept=".mp3,.wav,.ogg,.m4a,audio/*" (change)="onFilesChosen($event)" />
+</label>
+
+<!-- Liste des fichiers en cours d'envoi -->
+@if (items().length > 0) {
+  <div class="upload-list-header">
+    <small>{{ busy() ? 'Import en cours…' : 'Import terminé' }}</small>
+    @if (hasFinished()) {
+      <button type="button" class="btn-clear" (click)="clearFinished()">Effacer la liste</button>
+    }
+  </div>
+
+  <ul class="upload-list" aria-live="polite">
+    @for (item of items(); track item.id) {
+      <li class="upload-item" [class]="item.status">
+        <span class="status-icon" aria-hidden="true">
+          @switch (item.status) {
+            @case ('done') { ✓ }
+            @case ('error') { ! }
+            @case ('uploading') { <span class="spinner"></span> }
+            @default { ⋯ }
+          }
+        </span>
+
+        <span class="upload-text">
+          <b [title]="item.file.name">{{ item.title }}</b>
+          <small>
+            @switch (item.status) {
+              @case ('waiting') { En attente · {{ item.file.size | fileSize }} }
+              @case ('uploading') { Envoi… {{ item.progress }} % }
+              @case ('done') { Importé }
+              @case ('error') { {{ item.error }} }
+            }
+          </small>
+          @if (item.status === 'uploading') {
+            <span class="bar"><span class="bar-fill" [style.width.%]="item.progress"></span></span>
+          }
+        </span>
+
+        @if (item.status !== 'uploading') {
+          <button type="button" class="btn-remove" (click)="remove(item.id)" [attr.aria-label]="'Retirer ' + item.title + ' de la liste'">
+            <app-icon name="close" />
+          </button>
+        }
+      </li>
+    }
+  </ul>
+}
+
+<!-- Grand voile sur toute la page pendant qu'on glisse des fichiers -->
+@if (dragging()) {
+  <div class="page-overlay" aria-hidden="true">
+    <div class="page-overlay-box">
+      <span class="overlay-icon"><app-icon name="addToQueue" /></span>
+      <b>Dépose pour importer</b>
+      <small>Tes morceaux seront ajoutés à ta bibliothèque</small>
+    </div>
+  </div>
+}

@@ -25,7 +25,7 @@ export class ButterchurnVisualizerComponent {
     // Le canvas n'existe dans le DOM qu'après le premier rendu
     afterNextRender(() => {
       const canvas = this.canvas().nativeElement;
-      void this.visualizer.attach(canvas);
+      this.visualizer.attach(canvas);
 
       // Recalcule la résolution quand la taille du canvas change
       // (fenêtre redimensionnée, passage en pleine page…)
@@ -35,7 +35,7 @@ export class ButterchurnVisualizerComponent {
       destroyRef.onDestroy(() => {
         observer.disconnect();
         this.immersive.exit();
-        this.visualizer.detach();
+        this.visualizer.detach(canvas);
       });
     });
   }

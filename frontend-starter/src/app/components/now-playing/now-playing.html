@@ -82,6 +82,9 @@
             <input type="checkbox" [checked]="player.autoNext()" (change)="onAutoNext($event)" />
             <span>Enchaîner automatiquement</span>
           </label>
+          <button type="button" class="btn-queue" (click)="player.visualizerOpen.set(true)">
+            <app-icon name="visualizer" /> Visualiseur
+          </button>
           <button type="button" class="btn-queue" [class.on]="player.queueOpen()" (click)="player.queueOpen.set(!player.queueOpen())"
             [attr.aria-pressed]="player.queueOpen()">
             <app-icon name="queue" /> File d'attente

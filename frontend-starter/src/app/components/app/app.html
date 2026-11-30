@@ -13,6 +13,7 @@
       <p class="nav-section">Bibliothèque</p>
       <!-- routerLinkActive ajoute la classe "active" au lien de la page affichée -->
       <a routerLink="/tracks" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">♫</span>Backing tracks</a>
+      <a routerLink="/history" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">🕘</span>Récents</a>
       <a routerLink="/mix" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">🎚</span>Mixer</a>
       <a routerLink="/hub" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">◉</span>Hub</a>
 
@@ -48,4 +49,9 @@
 <!-- Vue « En cours de lecture » en plein écran -->
 @if (player.expanded()) {
   <app-now-playing />
+}
+
+<!-- Visualiseur plein écran qui suit la musique -->
+@if (player.visualizerOpen()) {
+  <app-music-visualizer />
 }

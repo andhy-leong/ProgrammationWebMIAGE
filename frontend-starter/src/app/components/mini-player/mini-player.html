@@ -67,6 +67,10 @@
           }
         }
       </button>
+      <button type="button" class="ctrl small" (click)="player.visualizerOpen.set(true)"
+        aria-label="Visualiseur plein écran" title="Visualiseur plein écran">
+        <app-icon name="visualizer" />
+      </button>
       <button type="button" class="ctrl small" (click)="player.expanded.set(true)" aria-label="Plein écran" title="En cours de lecture">
         <app-icon name="expand" />
       </button>

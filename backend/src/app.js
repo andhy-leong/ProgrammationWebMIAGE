@@ -11,9 +11,11 @@ import { User } from "./models/User.js";
 import { Track } from "./models/Track.js";
 import { Creation } from "./models/Creation.js";
 import { Friendship } from "./models/Friendship.js";
+import { PlayHistory } from "./models/PlayHistory.js";
 import { registerCreationRoutes } from "./routes/creations.js";
 import { registerHubRoutes } from "./routes/hub.js";
 import { registerFriendRoutes } from "./routes/friends.js";
+import { registerHistoryRoutes } from "./routes/history.js";
 import { fixFileNameEncoding } from "./utils/file-name.js";
 
 // Les fichiers audio restent sur le disque du serveur dans ce TP.
@@ -375,6 +377,10 @@ export function createApp() {
       console.log(
         `[user] ${creations.deletedCount} création(s) et ${friendships.deletedCount} relation(s) d'amitié supprimées pour ${userId}`,
       );
+
+      // Suppression de son historique d'écoute (données personnelles)
+      const history = await PlayHistory.deleteMany({ userId });
+      console.log(`[user] ${history.deletedCount} écoute(s) d'historique supprimée(s) pour ${userId}`);
 
       // Suppression de l'utilisateur
       await User.findByIdAndDelete(userId);
@@ -771,6 +777,8 @@ export function createApp() {
   registerHubRoutes(app, auth);
   // Amis : invitations, partage « amis » et activité, voir routes/friends.js
   registerFriendRoutes(app, auth);
+  // Historique d'écoute (« Écoutés récemment »), voir routes/history.js
+  registerHistoryRoutes(app, auth);
 
   /** Gestionnaire central des erreurs connues de l'application. */
   app.use((error, _req, res, next) => {

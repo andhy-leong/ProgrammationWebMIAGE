@@ -14,7 +14,7 @@ import { QueuePanelComponent } from '../queue-panel/queue-panel';
   styleUrl: './now-playing.css',
   host: {
     // Échap ferme la vue
-    '(document:keydown.escape)': 'close()',
+    '(document:keydown.escape)': 'onEscape()',
   },
 })
 export class NowPlayingComponent {
@@ -30,6 +30,13 @@ export class NowPlayingComponent {
 
   close(): void {
     this.player.expanded.set(false);
+  }
+
+  onEscape(): void {
+    // Si le visualiseur plein écran est par-dessus, c'est lui seul qui se ferme
+    if (!this.player.visualizerOpen()) {
+      this.close();
+    }
   }
 
   onSeek(event: Event): void {

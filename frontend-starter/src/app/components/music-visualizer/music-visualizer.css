@@ -1,0 +1,195 @@
+/* Le visualiseur recouvre tout, même la vue « En cours de lecture » (z-index 900) */
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: block;
+  background: #000;
+  animation: fade-in 0.4s ease-out;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: white;
+}
+
+/* ---------- Commandes en haut et en bas (sur un dégradé sombre pour rester lisibles) ---------- */
+.top,
+.bottom {
+  position: absolute;
+  right: 0;
+  left: 0;
+  padding: 1.5rem 2rem;
+  color: white;
+  transition: opacity 0.4s;
+}
+
+.top {
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(rgba(0, 0, 0, 0.55), transparent);
+}
+
+.bottom {
+  bottom: 0;
+  display: grid;
+  gap: 0.9rem;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
+}
+
+/* Souris immobile : on cache tout, même le curseur, pour profiter du visuel */
+:host(.idle) { cursor: none; }
+:host(.idle) .top,
+:host(.idle) .bottom {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Morceau en cours ---------- */
+.now {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.cover-box {
+  position: relative;
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+}
+
+.cover {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* Halo rouge qui grandit et s'efface à chaque temps fort */
+.beat-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--am-accent);
+  border-radius: 12px;
+  animation: beat 0.6s ease-out forwards;
+}
+
+@keyframes beat {
+  from { opacity: 0.9; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.5); }
+}
+
+.now-text { display: grid; min-width: 0; }
+.now-text b,
+.now-text small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.now-text b { font-size: 1.15rem; }
+.now-text small { color: rgba(255, 255, 255, 0.7); }
+
+/* ---------- Boutons ---------- */
+.round {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 1.5rem;
+  color: white;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.round:hover:not(:disabled) { background: rgba(255, 255, 255, 0.26); }
+.round.big { width: 60px; height: 60px; font-size: 2rem; color: #111; background: white; }
+.round.big:hover:not(:disabled) { background: #e5e5ea; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.95rem;
+  font-size: 0.85rem;
+  color: white;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.pill:hover:not(:disabled) { background: rgba(255, 255, 255, 0.26); }
+/* Mode Auto activé : rouge Apple Music */
+.pill.on,
+.pill.on:hover:not(:disabled) { background: var(--am-accent); }
+
+/* ---------- Barre du bas : énergie | commandes | options ---------- */
+.bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+}
+
+.controls { display: flex; align-items: center; gap: 1rem; }
+.options { display: flex; justify-content: flex-end; gap: 0.5rem; }
+
+.energy {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* 5 petites barres de hauteur croissante, allumées selon l'énergie */
+.energy-bars { display: flex; align-items: flex-end; gap: 3px; height: 18px; }
+.energy-bars i {
+  width: 4px;
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 2px;
+  transition: background 0.3s;
+}
+.energy-bars i:nth-child(1) { height: 20%; }
+.energy-bars i:nth-child(2) { height: 40%; }
+.energy-bars i:nth-child(3) { height: 60%; }
+.energy-bars i:nth-child(4) { height: 80%; }
+.energy-bars i:nth-child(5) { height: 100%; }
+.energy-bars i.on { background: var(--am-accent); }
+
+.am-slider { width: 100%; }
+
+/* ---------- Petit écran ---------- */
+@media (max-width: 720px) {
+  .top, .bottom { padding: 1rem; }
+  .bar { grid-template-columns: 1fr; justify-items: center; }
+  .energy { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host, .beat-ring { animation: none; }
+  .beat-ring { display: none; }
+}

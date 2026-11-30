@@ -246,3 +246,39 @@ Deux utilisateurs deviennent amis quand l'un invite l'autre (par son e-mail) et 
 - **Paramètres de requête** : `limit` (1 à 50, 24 par défaut) et `before` (pagination), comme pour `GET /hub/creations`.
 - **Réponse** : `200 HubCreation[]` : les dernières créations de mes amis en visibilité `friends` ou `public`, des plus récentes aux plus anciennes (`[]` sans ami).
 - **Erreurs** : `400` si `limit` ou `before` est invalide, `401`.
+
+## Historique d'écoute (« Écoutés récemment »)
+
+Le lecteur enregistre une écoute quand un morceau a été écouté au moins 10 secondes (ou la moitié du morceau s'il est plus court). Seules les pistes de l'utilisateur connecté peuvent apparaître dans son historique. Une piste supprimée disparaît de l'historique. `DELETE /users/me` supprime aussi tout l'historique de l'utilisateur.
+
+`HistoryEntry` :
+
+```json
+{
+  "id": "6670…",
+  "playedAt": "2026-11-30T14:32:00.000Z",
+  "track": { "id": "665f…", "title": "Les sardines", "originalName": "Les Sardines.mp3", "…": "…" }
+}
+```
+
+`track` est un `Track` complet (même format que `GET /tracks`).
+
+### `GET /history` - mes dernières écoutes
+
+- **Authentification** : JWT obligatoire.
+- **Paramètre de requête** : `limit` (1 à 100, 50 par défaut ; une valeur invalide est remplacée par 50).
+- **Réponse** : `200 HistoryEntry[]`, des plus récentes aux plus anciennes. Un même morceau peut apparaître plusieurs fois (une entrée par écoute).
+- **Erreurs** : `401` si le token est absent ou invalide.
+
+### `POST /history` - enregistrer une écoute
+
+- **Authentification** : JWT obligatoire. Seul le propriétaire de la piste peut enregistrer une écoute.
+- **Corps JSON** : `{ "trackId": "665f…" }`.
+- **Réponse** : `201 HistoryEntry` (l'écoute créée, avec `playedAt` = maintenant).
+- **Erreurs** : `400` si `trackId` est absent ou n'est pas un identifiant valide, `401`, `404` si la piste n'existe pas ou appartient à un autre utilisateur.
+
+### `DELETE /history` - effacer mon historique
+
+- **Authentification** : JWT obligatoire.
+- **Réponse** : `204` sans corps. Les pistes elles-mêmes ne sont pas supprimées.
+- **Erreurs** : `401`.

@@ -3,11 +3,12 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AuthService } from '../../shared/services/auth.service';
 import { PlayerService } from '../../shared/services/player.service';
 import { MiniPlayerComponent } from '../mini-player/mini-player';
+import { MusicVisualizerComponent } from '../music-visualizer/music-visualizer';
 import { NowPlayingComponent } from '../now-playing/now-playing';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, MiniPlayerComponent, NowPlayingComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, MiniPlayerComponent, NowPlayingComponent, MusicVisualizerComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

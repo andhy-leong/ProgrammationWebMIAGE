@@ -1,0 +1,191 @@
+:host { display: block; margin-top: 1.25rem; }
+
+/* ---------- Zone de dépôt (pointillés) ---------- */
+.dropzone {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 1rem 1.1rem;
+  cursor: pointer;
+  background: var(--am-surface-2);
+  border: 1.5px dashed var(--am-surface-3);
+  border-radius: var(--am-radius);
+  transition: border-color 0.15s, background 0.15s;
+}
+.dropzone:hover,
+.dropzone:focus-within { border-color: var(--am-accent); }
+/* Pendant le glissement : la zone s'allume en rouge */
+.dropzone.active { background: var(--am-accent-soft); border-color: var(--am-accent); }
+
+.drop-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  font-size: 1.3rem;
+  color: var(--am-accent);
+  background: var(--am-accent-soft);
+  border-radius: 50%;
+}
+
+.drop-text { display: grid; gap: 0.15rem; }
+.drop-text b { font-size: 0.9rem; color: var(--am-text); }
+.drop-text small { font-size: 0.78rem; }
+.drop-text u { color: var(--am-accent); text-decoration: none; font-weight: 600; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Liste d'envoi ---------- */
+.upload-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.9rem 0 0.3rem;
+}
+
+.btn-clear {
+  padding: 0.2rem 0.5rem;
+  font-size: 0.78rem;
+  color: var(--am-accent);
+  background: transparent;
+}
+.btn-clear:hover:not(:disabled) { background: var(--am-accent-soft); }
+
+.upload-list { margin: 0; padding: 0; list-style: none; }
+
+.upload-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.45rem 0.3rem;
+  border-bottom: 1px solid var(--am-separator);
+}
+
+/* Pastille ronde de statut : gris (attente), rouge (envoi), vert (fait), orange-rouge (erreur) */
+.status-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--am-text-2);
+  background: var(--am-surface-3);
+  border-radius: 50%;
+}
+.upload-item.done .status-icon { color: #0b2e14; background: var(--am-success); }
+.upload-item.error .status-icon { color: white; background: var(--am-danger); }
+.upload-item.uploading .status-icon { background: transparent; }
+
+/* Petit cercle qui tourne pendant l'envoi */
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--am-surface-3);
+  border-top-color: var(--am-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.upload-text { display: grid; flex: 1; gap: 0.15rem; min-width: 0; }
+.upload-text b,
+.upload-text small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.upload-text b { font-size: 0.85rem; font-weight: 600; }
+.upload-text small { font-size: 0.75rem; }
+.upload-item.error small { color: var(--am-danger); }
+.upload-item.done small { color: var(--am-success); }
+
+.bar {
+  height: 4px;
+  overflow: hidden;
+  background: var(--am-surface-3);
+  border-radius: 999px;
+}
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--am-gradient);
+  border-radius: 999px;
+  transition: width 0.2s;
+}
+
+.btn-remove {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 0.9rem;
+  color: var(--am-text-3);
+  background: transparent;
+  border-radius: 50%;
+}
+.btn-remove:hover:not(:disabled) { color: var(--am-text); background: rgba(255, 255, 255, 0.1); }
+
+/* ---------- Voile plein écran pendant le glissement ---------- */
+.page-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background: rgba(18, 18, 20, 0.75);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  /* Le voile ne doit pas « attraper » le glissement, sinon dragleave clignoterait */
+  pointer-events: none;
+  animation: fade 0.15s ease-out;
+}
+
+.page-overlay-box {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  width: min(520px, 100%);
+  padding: 3rem 2rem;
+  text-align: center;
+  border: 3px dashed var(--am-accent);
+  border-radius: 24px;
+}
+.page-overlay-box b { font-size: 1.6rem; color: white; }
+
+.overlay-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 0.5rem;
+  font-size: 2.2rem;
+  color: white;
+  background: var(--am-gradient);
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(250, 35, 59, 0.4);
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-overlay { animation: none; }
+  .spinner { animation-duration: 2s; }
+}

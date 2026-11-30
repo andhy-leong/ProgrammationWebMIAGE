@@ -44,6 +44,9 @@
       @if (uploadError()) {
         <div class="alert alert-error">{{ uploadError() }}</div>
       }
+
+      <!-- Import de plusieurs fichiers par glisser-déposer (n'importe où sur la page) -->
+      <app-bulk-upload (uploaded)="onBulkUploaded()" />
     </article>
 
     <article class="card">

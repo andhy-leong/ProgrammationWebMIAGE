@@ -7,7 +7,9 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Track } from '../../shared/models/track.model';
 import { FileSizePipe } from '../../shared/pipes/file-size.pipe';
 import { PlayerService } from '../../shared/services/player.service';
+import { QueueActionsService } from '../../shared/services/queue-actions.service';
 import { TrackService } from '../../shared/services/track.service';
+import { BulkUploadComponent } from '../bulk-upload/bulk-upload';
 import { ButterchurnVisualizerComponent } from '../butterchurn-visualizer/butterchurn-visualizer';
 import { CreationPadsComponent } from '../creation-pads/creation-pads';
 import { IconComponent } from '../icon/icon';
@@ -24,6 +26,7 @@ import { PianoComponent } from '../piano/piano';
     PianoComponent,
     CreationPadsComponent,
     IconComponent,
+    BulkUploadComponent,
   ],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
@@ -36,6 +39,7 @@ export class TracksPageComponent implements OnDestroy {
    * la répétition et la touche Espace sont gérés dans PlayerService.
    */
   readonly player = inject(PlayerService);
+  private readonly queueActions = inject(QueueActionsService);
 
 
   readonly tracks = signal<Track[]>([]);
@@ -216,34 +220,20 @@ export class TracksPageComponent implements OnDestroy {
     this.player.playOne(track, list);
   }
 
-  // Bouton « Lire ensuite » : le morceau passe juste après celui en cours
+  // Un morceau vient d'être importé par glisser-déposer : on affiche la 1re page (les plus récents)
+  onBulkUploaded(): void {
+    this.page.set(1);
+    this.load();
+  }
+
+  // Bouton « Lire ensuite » : le morceau passe juste après celui en cours (+ notification)
   queueNext(track: Track): void {
-    const wasPlaying = this.player.currentTrack() !== null;
-    this.player.playNext(track);
-    this.showQueueMessage(wasPlaying ? `« ${track.title} » sera lu ensuite` : `Lecture de « ${track.title} »`, wasPlaying);
+    this.queueActions.playNext(track);
   }
 
-  // Bouton « Ajouter à la file » : le morceau passe à la fin de la file
+  // Bouton « Ajouter à la file » : le morceau passe à la fin de la file (+ notification)
   queueLast(track: Track): void {
-    const wasPlaying = this.player.currentTrack() !== null;
-    this.player.addToQueue(track);
-    this.showQueueMessage(
-      wasPlaying ? `« ${track.title} » ajouté à la file d'attente` : `Lecture de « ${track.title} »`,
-      wasPlaying,
-    );
-  }
-
-  // Petite notification en haut à droite (en bas, elle cacherait le mini-lecteur).
-  // Si rien ne jouait, le morceau démarre directement : pas besoin du bouton « Voir la file ».
-  private showQueueMessage(message: string, withQueueButton: boolean): void {
-    const snack = this.snackBar.open(message, withQueueButton ? 'Voir la file' : undefined, {
-      duration: 2500,
-      verticalPosition: 'top',
-      horizontalPosition: 'end',
-      panelClass: ['snackbar-queue'],
-    });
-    // Clic sur « Voir la file » : on ouvre le panneau de la file d'attente
-    snack.onAction().subscribe(() => this.player.queueOpen.set(true));
+    this.queueActions.addToQueue(track);
   }
 
   onCoverChangeForTrack(event: Event, track: Track): void {

@@ -1,0 +1,67 @@
+<section>
+  <div class="hero">
+    <p class="eyebrow">MA BIBLIOTHÈQUE</p>
+    <h1>Écoutés récemment</h1>
+    <p>Retrouve les morceaux que tu as écoutés ces derniers jours.</p>
+  </div>
+
+  <article class="card">
+    <div class="row">
+      <h2>Historique</h2>
+      <div class="list-buttons">
+        <button type="button" (click)="playAll()" [disabled]="entries().length === 0">
+          <app-icon name="play" /> Tout lire
+        </button>
+        <button type="button" class="btn-secondary" (click)="clear()" [disabled]="entries().length === 0 || clearing()">
+          {{ clearing() ? 'Effacement…' : 'Effacer' }}
+        </button>
+      </div>
+    </div>
+
+    @if (error(); as message) {
+      <p class="alert alert-error" role="alert">
+        {{ message }} <button type="button" class="btn-link" (click)="load()">Réessayer</button>
+      </p>
+    } @else if (loading()) {
+      <p class="hint" aria-live="polite">Chargement de l'historique…</p>
+    } @else if (entries().length === 0) {
+      <div class="empty">
+        <span class="empty-icon" aria-hidden="true">🕘</span>
+        <p>Aucune écoute pour l'instant.</p>
+        <small>Un morceau apparaît ici après 10 secondes d'écoute.</small>
+      </div>
+    }
+
+    <!-- Un bloc par jour -->
+    @for (group of groups(); track group.label) {
+      <h3 class="day">{{ group.label }}</h3>
+      <ul class="history-list">
+        @for (entry of group.entries; track entry.id) {
+          <li class="history-item" [class.is-playing]="player.currentTrack()?.id === entry.track.id">
+            <button type="button" class="history-main" (click)="play(entry.track)" [attr.aria-label]="'Lire ' + entry.track.title">
+              <span class="cover-box">
+                <img [src]="player.coverUrl(entry.track)" alt="" class="cover" loading="lazy" />
+                <span class="cover-play" aria-hidden="true"><app-icon name="play" /></span>
+              </span>
+              <span class="text">
+                <b [title]="entry.track.title">{{ entry.track.title }}</b>
+                <small [title]="entry.track.originalName">{{ entry.track.originalName }}</small>
+              </span>
+            </button>
+
+            <span class="time">{{ time(entry.playedAt) }}</span>
+
+            <button type="button" class="icon-btn" (click)="queueActions.playNext(entry.track)"
+              [attr.aria-label]="'Lire ' + entry.track.title + ' ensuite'" title="Lire ensuite">
+              <app-icon name="playNext" />
+            </button>
+            <button type="button" class="icon-btn" (click)="queueActions.addToQueue(entry.track)"
+              [attr.aria-label]="'Ajouter ' + entry.track.title + ' à la file d\'attente'" title="Ajouter à la file d'attente">
+              <app-icon name="addToQueue" />
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </article>
+</section>

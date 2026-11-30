@@ -47,9 +47,98 @@ export class VisualizerService {
   readonly presetNames = signal<string[]>([]);
   readonly currentPreset = signal('');
 
+  // ---------- Plein écran musical ----------
+  // Butterchurn ne dessine que sur UN canvas à la fois. Quand le plein écran s'ouvre,
+  // il « emprunte » le rendu ; à la fermeture, on le rend au canvas de la page.
+  /** Canvas du visualiseur plein écran (null s'il est fermé). */
+  private overlayCanvas: HTMLCanvasElement | null = null;
+  /** Canvas du visualiseur de la page (Backing tracks, Hub), à qui rendre la main. */
+  private pageCanvas: HTMLCanvasElement | null = null;
+
+  /** Mode Auto : l'effet change tout seul en suivant la musique (plein écran uniquement). */
+  readonly autoMode = signal(true);
+  /** Énergie de la musique entre 0 (calme) et 1 (très énergique), mise à jour 2 fois par seconde. */
+  readonly energy = signal(0);
+  /** Augmente de 1 à chaque temps fort détecté (sert à faire « battre » l'interface). */
+  readonly beat = signal(0);
+
+  /** Analyse du son : volume par bande de fréquences, recalculé à chaque image. */
+  private analyser: AnalyserNode | null = null;
+  private frequencies = new Uint8Array(0);
+  /** Moyenne « rapide » des basses : un temps fort est un pic au-dessus de cette moyenne. */
+  private bassAverage = 0;
+  /** Moyenne « lente » des basses : l'énergie générale du morceau. */
+  private energyAverage = 0;
+  private lastBeatAt = 0;
+  private lastAutoChangeAt = 0;
+  private lastEnergyUpdateAt = 0;
+
+  /** Appelé par le visualiseur d'une page (Backing tracks, Hub). */
+  attach(canvas: HTMLCanvasElement): void {
+    this.pageCanvas = canvas;
+    // Le plein écran est ouvert : la page récupérera le rendu à sa fermeture
+    if (this.overlayCanvas) {
+      return;
+    }
+    this.stop();
+    void this.start(canvas);
+  }
+
+  /** Appelé quand le visualiseur d'une page disparaît. */
+  detach(canvas: HTMLCanvasElement): void {
+    if (canvas === this.pageCanvas) {
+      this.pageCanvas = null;
+    }
+    // On n'arrête le rendu que s'il se faisait sur CE canvas (pas sur le plein écran)
+    if (canvas === this.canvas) {
+      this.stop();
+    }
+  }
+
+  /** Ouvre le visualiseur plein écran : il prend le rendu à son compte. */
+  openOverlay(canvas: HTMLCanvasElement): void {
+    this.overlayCanvas = canvas;
+    this.lastAutoChangeAt = performance.now();
+    this.stop();
+    void this.start(canvas);
+  }
+
+  /** Ferme le plein écran et rend le rendu à la page (si elle est toujours affichée). */
+  closeOverlay(): void {
+    if (!this.overlayCanvas) {
+      return;
+    }
+    const wasRenderingOverlay = this.canvas === this.overlayCanvas;
+    this.overlayCanvas = null;
+    if (wasRenderingOverlay) {
+      this.stop();
+    }
+    if (this.pageCanvas?.isConnected) {
+      void this.start(this.pageCanvas);
+    }
+  }
+
+  /**
+   * Choisit un effet pour un morceau : le même morceau a toujours le même effet,
+   * deux morceaux différents ont (presque toujours) des effets différents.
+   */
+  presetForTrack(trackId: string): string {
+    const names = this.presetNames();
+    if (names.length === 0) {
+      return '';
+    }
+    // Petit calcul « hash » : transforme le texte de l'identifiant en un nombre
+    let hash = 0;
+    for (const char of trackId) {
+      hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    }
+    return names[hash % names.length];
+  }
+
   /** Crée le visualiseur sur le canvas fourni (chargement paresseux de Butterchurn). */
-  async attach(canvas: HTMLCanvasElement): Promise<void> {
+  private async start(canvas: HTMLCanvasElement): Promise<void> {
     const token = ++this.attachToken;
+    this.canvas = canvas;
     this.error.set(null);
 
     if (!this.isWebGl2Supported()) {
@@ -77,7 +166,6 @@ export class VisualizerService {
       const { context, input } = this.ensureAudioGraph();
       const { width, height, pixelRatio } = this.measure(canvas);
 
-      this.canvas = canvas;
       this.visualizer = butterchurn.createVisualizer(context, canvas, { width, height, pixelRatio });
       this.visualizer.connectAudio(input);
 
@@ -89,6 +177,7 @@ export class VisualizerService {
       this.selectPreset(initial, 0);
 
       this.ready.set(true);
+      cancelAnimationFrame(this.frameId); // sécurité : une seule boucle de rendu à la fois
       this.renderFrame();
       console.debug('[Visualizer] Butterchurn prêt', names.length, 'presets');
     } catch (error) {
@@ -98,7 +187,7 @@ export class VisualizerService {
   }
 
   /** Arrête le rendu et libère le visualiseur (le graphe audio reste actif pour la musique). */
-  detach(): void {
+  private stop(): void {
     this.attachToken++;
     cancelAnimationFrame(this.frameId);
     if (this.visualizer && this.inputNode) {
@@ -120,15 +209,21 @@ export class VisualizerService {
     this.visualizer.setRendererSize(width, height, { pixelRatio });
   }
 
-  /** Charge un preset par son nom, avec un fondu en secondes. */
-  selectPreset(name: string, blendSeconds = MENU_BLEND_SECONDS): void {
+  /**
+   * Charge un preset par son nom, avec un fondu en secondes.
+   * `record` = false pour les changements automatiques : ils ne doivent pas
+   * se retrouver dans une création en cours d'enregistrement.
+   */
+  selectPreset(name: string, blendSeconds = MENU_BLEND_SECONDS, record = true): void {
     const preset = this.presets[name];
     if (!preset || !this.visualizer) {
       return;
     }
     this.visualizer.loadPreset(preset, blendSeconds);
     this.currentPreset.set(name);
-    this.recorder.preset(name);
+    if (record) {
+      this.recorder.preset(name);
+    }
   }
 
   /**
@@ -233,8 +328,76 @@ export class VisualizerService {
     if (this.thumbnailRequests.length > 0) {
       this.serveThumbnailRequests();
     }
+    // Le mode Auto ne tourne qu'en plein écran (sur la page, c'est le piano qui choisit l'effet)
+    if (this.overlayCanvas && this.canvas === this.overlayCanvas) {
+      this.followMusic(performance.now());
+    }
     this.frameId = requestAnimationFrame(this.renderFrame);
   };
+
+  /**
+   * Écoute la musique à chaque image (≈ 60 fois par seconde) :
+   * - mesure le volume des basses (grosse caisse, basse…),
+   * - détecte les temps forts (un pic de basses nettement au-dessus de la moyenne),
+   * - en mode Auto, change d'effet sur un temps fort, plus souvent si le morceau est énergique.
+   */
+  private followMusic(now: number): void {
+    const analyser = this.ensureAnalyser();
+    analyser.getByteFrequencyData(this.frequencies);
+
+    // Les premières cases du tableau = les fréquences graves (~0 à 250 Hz)
+    let sum = 0;
+    const bassBins = 6;
+    for (let i = 0; i < bassBins; i++) {
+      sum += this.frequencies[i];
+    }
+    const bass = sum / bassBins / 255; // entre 0 et 1
+
+    // Moyennes glissantes : la rapide suit le rythme, la lente l'ambiance du morceau
+    this.bassAverage += (bass - this.bassAverage) * 0.05;
+    this.energyAverage += (bass - this.energyAverage) * 0.005;
+
+    // Temps fort : basses 35 % au-dessus de la moyenne, assez fortes, et pas deux en 250 ms
+    const isBeat = bass > this.bassAverage * 1.35 && bass > 0.35 && now - this.lastBeatAt > 250;
+    if (isBeat) {
+      this.lastBeatAt = now;
+      this.beat.update((n) => n + 1);
+    }
+
+    // On ne met à jour l'affichage de l'énergie que 2 fois par seconde (inutile plus souvent)
+    if (now - this.lastEnergyUpdateAt > 500) {
+      this.lastEnergyUpdateAt = now;
+      this.energy.set(Math.min(1, this.energyAverage * 1.4));
+    }
+
+    if (!this.autoMode() || !isBeat) {
+      return;
+    }
+    // Musique énergique → changements rapprochés et fondus courts ; calme → l'inverse
+    const energy = this.energy();
+    const interval = energy > 0.55 ? 8000 : energy > 0.35 ? 15000 : 25000;
+    if (now - this.lastAutoChangeAt < interval) {
+      return;
+    }
+    this.lastAutoChangeAt = now;
+    const names = this.presetNames();
+    const next = names[Math.floor(Math.random() * names.length)];
+    this.selectPreset(next, energy > 0.55 ? 1 : 3, false);
+  }
+
+  /** Crée (une seule fois) l'analyseur branché sur l'entrée audio commune. */
+  private ensureAnalyser(): AnalyserNode {
+    if (!this.analyser) {
+      const { context, input } = this.ensureAudioGraph();
+      this.analyser = context.createAnalyser();
+      this.analyser.fftSize = 1024;
+      this.analyser.smoothingTimeConstant = 0.6;
+      // L'analyseur écoute seulement : il n'est pas relié aux haut-parleurs
+      input.connect(this.analyser);
+      this.frequencies = new Uint8Array(this.analyser.frequencyBinCount);
+    }
+    return this.analyser;
+  }
 
   private serveThumbnailRequests(): void {
     let dataUrl: string | null = null;
